@@ -1,13 +1,12 @@
 import { Server } from "socket.io";
-import type { Socket } from "socket.io";
 import type { Server as HttpServer } from "http";
 import Room from "../models/Room.js";
 import Viewer from "../models/Viewer.js";
 import Message from "../models/Message.js";
 import { SocketResponse } from "../utils/index.js";
-import type { ClientToServerEvents, ServerToClientEvents } from "../types/index.js";
+import type { IOServerT, SocketServerT } from "../types/index.js";
 
-let io: Server<ClientToServerEvents, ServerToClientEvents> | null = null;
+let io: IOServerT | null = null;
 
 const roomsMap = new Map<string, Room>();
 const userSocketId2RoomId = new Map<string, string>();
@@ -19,7 +18,7 @@ const initiateSocketIO = (httpServer: HttpServer) => {
   });
 
   // handle session
-  io.on("connection", (socket: Socket<ClientToServerEvents, ServerToClientEvents>) => {
+  io.on("connection", (socket: SocketServerT) => {
     // manage session
 
     socket.emit(
@@ -54,7 +53,7 @@ const initiateSocketIO = (httpServer: HttpServer) => {
         roomsMap.delete(roomId);
       }
 
-      socket.to(roomId).emit("room-destroyed", new SocketResponse(true, { roomId }));
+      io!.to(roomId).emit("room-destroyed", new SocketResponse(true, { roomId }));
     });
 
     // join-room (viewer -> server) { roomId, displayName }
@@ -64,6 +63,11 @@ const initiateSocketIO = (httpServer: HttpServer) => {
 
       if (!room) {
         socket.emit("room-join-failed", new SocketResponse(false, { message: "room not found" }));
+        return;
+      }
+
+      // handle duplicate joins
+      if (room.getViewersList().some((v) => v.getSocketId() === socket.id)) {
         return;
       }
 
@@ -77,12 +81,14 @@ const initiateSocketIO = (httpServer: HttpServer) => {
       socket.emit("room-join-success", new SocketResponse(true, { room }));
 
       // viewer-joined (server -> room) { viewerSocketId, displayName }
-      socket
-        .to(roomId)
-        .emit(
-          "viewer-joined",
-          new SocketResponse(true, { viewerSocketId: socket.id, displayName })
-        );
+      socket.to(roomId).emit(
+        "viewer-joined",
+        new SocketResponse(true, {
+          viewerSocketId: viewer.getSocketId(),
+          joinedAt: viewer.getJoinedAt(),
+          displayName: viewer.getDisplayName(),
+        })
+      );
     });
 
     // leave-room (viewer -> server) { roomId }
@@ -178,7 +184,10 @@ const initiateSocketIO = (httpServer: HttpServer) => {
     socket.on("play", (args) => {
       const { roomId, playbackTime } = args;
       const room = roomsMap.get(roomId);
-      if (!room) return;
+      if (!room) {
+        socket.emit("error", new SocketResponse(false, { message: "Room not found" }));
+        return;
+      }
 
       room
         .setPlaybackIsPlaying(true)
@@ -186,7 +195,7 @@ const initiateSocketIO = (httpServer: HttpServer) => {
         .setPlaybackLastSynced(new Date().toUTCString());
 
       // play (server -> room) { playbackTime }
-      socket.to(roomId).emit("play", new SocketResponse(true, { playbackTime }));
+      io!.to(roomId).emit("play", new SocketResponse(true, { playbackTime }));
     });
 
     // pause (viewer -> server) { roomId, playbackTime }
@@ -201,7 +210,7 @@ const initiateSocketIO = (httpServer: HttpServer) => {
         .setPlaybackLastSynced(new Date().toUTCString());
 
       // pause (server -> room) { playbackTime }
-      socket.to(roomId).emit("pause", new SocketResponse(true, { playbackTime }));
+      io!.to(roomId).emit("pause", new SocketResponse(true, { playbackTime }));
     });
 
     // seek (viewer -> server) { roomId, playbackTime }
@@ -213,7 +222,7 @@ const initiateSocketIO = (httpServer: HttpServer) => {
       room.setPlaybackCurrentTime(playbackTime).setPlaybackLastSynced(new Date().toUTCString());
 
       // seek (server -> room) { playbackTime }
-      socket.to(roomId).emit("seek", new SocketResponse(true, { playbackTime }));
+      io!.to(roomId).emit("seek", new SocketResponse(true, { playbackTime }));
     });
 
     // handle disconnection
