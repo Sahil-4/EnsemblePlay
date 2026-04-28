@@ -4,9 +4,12 @@
   "bracketSpacing": true,
   "printWidth": 100,
   "filepath": "always",
-  "trailingComma": "es5",
+  "trailingComma": "all",
   "singleQuote": false,
   "tabWidth": 2,
   "useTabs": false,
-  "endOfLine": "lf"
+  "endOfLine": "lf",
+  "semi": true,
+  "quoteProps": "consistent",
+  "proseWrap": "preserve"
 }
