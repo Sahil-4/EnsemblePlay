@@ -72,7 +72,9 @@ class Room {
 
   setViewerIsReady(SocketId: string, state: boolean) {
     const viewer = this.viewers.find((viewer) => viewer.getSocketId() === SocketId);
-    viewer?.setIsReady(state);
+    if (viewer) {
+      viewer.setIsReady(state);
+    }
     return this;
   }
 

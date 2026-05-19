@@ -1,0 +1,32 @@
+import { successResponse } from "../dto/socket-response.dto.js";
+import { validateSendMessageDTO } from "../dto/socket-payload.dto.js";
+import type MessageService from "../services/message.service.js";
+import { messageService } from "../services/message.service.js";
+import { EVENTS } from "../socket/events.js";
+import type { SocketServerT } from "../types/index.js";
+import { emitControllerError, emitValidationError } from "./socket-controller.utils.js";
+
+class ChatController {
+  constructor(private readonly service: MessageService) {}
+
+  sendMessage(socket: SocketServerT, payload: unknown): void {
+    const validation = validateSendMessageDTO(payload);
+    if (!emitValidationError(socket, validation)) return;
+
+    try {
+      const result = this.service.sendMessage(
+        validation.data.roomId,
+        socket.id,
+        validation.data.messageContent,
+      );
+
+      socket.to(validation.data.roomId).emit(EVENTS.RECEIVE_MESSAGE, successResponse(result));
+      socket.emit(EVENTS.RECEIVE_MESSAGE, successResponse(result));
+    } catch (error) {
+      emitControllerError(socket, error);
+    }
+  }
+}
+
+export const chatController = new ChatController(messageService);
+export default ChatController;

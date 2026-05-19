@@ -8,7 +8,7 @@ class Message {
     timestamp: string,
     viewerSocketId: string,
     viewerDisplayName: string,
-    content: string
+    content: string,
   ) {
     this.timestamp = timestamp;
     this.viewerSocketId = viewerSocketId;
