@@ -1,7 +1,7 @@
 import { Server } from "socket.io";
 import type { Server as HttpServer } from "http";
 import { successResponse } from "../dto/socket-response.dto.js";
-import type { IOServerT, SocketServerT } from "../types/index.js";
+import type { IOServerT, SocketServerT } from "../types/socket.types.js";
 import { EVENTS } from "./events.js";
 import { registerChatHandlers } from "./handlers/chat.handler.js";
 import { registerPlaybackHandlers } from "./handlers/playback.handler.js";

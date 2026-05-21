@@ -1,7 +1,7 @@
 import type RoomController from "../../controllers/room.controller.js";
 import { roomController } from "../../controllers/room.controller.js";
 import { EVENTS } from "../events.js";
-import type { IOServerT, SocketServerT } from "../../types/index.js";
+import type { IOServerT, SocketServerT } from "../../types/socket.types.js";
 
 export const registerRoomHandlers = (
   socket: SocketServerT,

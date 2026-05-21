@@ -9,7 +9,7 @@ import {
 import type PlaybackService from "../services/playback.service.js";
 import { playbackService } from "../services/playback.service.js";
 import { EVENTS } from "../socket/events.js";
-import type { IOServerT, SocketServerT } from "../types/index.js";
+import type { IOServerT, SocketServerT } from "../types/socket.types.js";
 import { emitControllerError, emitValidationError } from "./socket-controller.utils.js";
 
 class PlaybackController {

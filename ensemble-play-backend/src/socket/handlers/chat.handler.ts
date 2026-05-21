@@ -1,6 +1,6 @@
 import type ChatController from "../../controllers/chat.controller.js";
 import { chatController } from "../../controllers/chat.controller.js";
-import type { SocketServerT } from "../../types/index.js";
+import type { SocketServerT } from "../../types/socket.types.js";
 import { EVENTS } from "../events.js";
 
 export const registerChatHandlers = (

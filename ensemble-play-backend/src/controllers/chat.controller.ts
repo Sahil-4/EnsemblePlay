@@ -3,7 +3,7 @@ import { validateSendMessageDTO } from "../dto/socket-payload.dto.js";
 import type MessageService from "../services/message.service.js";
 import { messageService } from "../services/message.service.js";
 import { EVENTS } from "../socket/events.js";
-import type { SocketServerT } from "../types/index.js";
+import type { SocketServerT } from "../types/socket.types.js";
 import { emitControllerError, emitValidationError } from "./socket-controller.utils.js";
 
 class ChatController {

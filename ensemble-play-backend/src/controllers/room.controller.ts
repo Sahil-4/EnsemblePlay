@@ -11,7 +11,7 @@ import type RoomService from "../services/room.service.js";
 import { roomService } from "../services/room.service.js";
 import { ServiceError, SERVICE_ERROR } from "../services/errors.js";
 import { EVENTS } from "../socket/events.js";
-import type { IOServerT, SocketServerT } from "../types/index.js";
+import type { IOServerT, SocketServerT } from "../types/socket.types.js";
 import { emitControllerError, emitValidationError } from "./socket-controller.utils.js";
 
 class RoomController {

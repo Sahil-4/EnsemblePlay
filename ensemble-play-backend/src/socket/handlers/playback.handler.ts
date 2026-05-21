@@ -1,6 +1,6 @@
 import type PlaybackController from "../../controllers/playback.controller.js";
 import { playbackController } from "../../controllers/playback.controller.js";
-import type { IOServerT, SocketServerT } from "../../types/index.js";
+import type { IOServerT, SocketServerT } from "../../types/socket.types.js";
 import { EVENTS } from "../events.js";
 
 export const registerPlaybackHandlers = (

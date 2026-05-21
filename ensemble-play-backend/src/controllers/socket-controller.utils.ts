@@ -1,7 +1,7 @@
 import { errorResponse } from "../dto/socket-response.dto.js";
 import { ServiceError } from "../services/errors.js";
 import { EVENTS } from "../socket/events.js";
-import type { SocketServerT } from "../types/index.js";
+import type { SocketServerT } from "../types/socket.types.js";
 
 type ValidationResult<T> = { success: true; data: T } | { success: false; error: string };
 
