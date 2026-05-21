@@ -4,6 +4,7 @@ export interface RoomRepository {
   save(room: Room): Room;
   get(roomId: string): Room | undefined;
   delete(roomId: string): boolean;
+  getAll(): Room[];
 }
 
 class InMemoryRoomRepository implements RoomRepository {
@@ -20,6 +21,10 @@ class InMemoryRoomRepository implements RoomRepository {
 
   delete(roomId: string): boolean {
     return this.rooms.delete(roomId);
+  }
+
+  getAll(): Room[] {
+    return Array.from(this.rooms.values());
   }
 }
 
