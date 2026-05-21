@@ -12,7 +12,9 @@
     "lint:fix": "eslint src --fix",
     "format": "prettier --write .",
     "deploy": "npm ci && npm run build",
-    "test": "jest --runInBand"
+    "dev:watch": "npm run build && concurrently --kill-others-on-fail --names \"compile,server\" -c \"blue,green\" \"npm run compile\" \"npm run dev\"",
+    "test": "jest --runInBand",
+    "test:coverage": "jest --runInBand --coverage"
   },
   "keywords": [],
   "author": "Sahil-4",
@@ -32,6 +34,8 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^25.6.0",
     "@types/socket.io-client": "^3.0.0",
+    "@types/supertest": "^7.2.0",
+    "concurrently": "^9.2.1",
     "eslint": "^10.2.1",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.5",
