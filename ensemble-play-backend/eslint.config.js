@@ -11,6 +11,7 @@ export default [
 
   {
     files: ["**/*.ts", "**/*.tsx"],
+    ignores: ["src/__tests__/**"],
     languageOptions: {
       parserOptions: {
         project: "./tsconfig.json",
@@ -29,6 +30,20 @@ export default [
       "@typescript-eslint/no-floating-promises": "error",
       "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: false }],
       "@typescript-eslint/await-thenable": "error",
+    },
+  },
+
+  {
+    files: ["src/__tests__/**/*.ts"],
+    languageOptions: {
+      parserOptions: {
+        project: "./src/__tests__/tsconfig.json",
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-misused-promises": ["error", { checksVoidReturn: false }],
     },
   },
 
