@@ -1,4 +1,4 @@
-import Playback from "../../models/Playback.js";
+import Playback from "../../src/models/Playback.js";
 
 describe("Playback", () => {
   let playback: Playback;

@@ -1,4 +1,4 @@
-import Viewer from "../../models/Viewer.js";
+import Viewer from "../../src/models/Viewer.js";
 
 describe("Viewer", () => {
   const SOCKET_ID = "socket-abc";

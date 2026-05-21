@@ -11,7 +11,7 @@ export default [
 
   {
     files: ["**/*.ts", "**/*.tsx"],
-    ignores: ["src/__tests__/**"],
+    ignores: ["__tests__/**"],
     languageOptions: {
       parserOptions: {
         project: "./tsconfig.json",
@@ -34,10 +34,10 @@ export default [
   },
 
   {
-    files: ["src/__tests__/**/*.ts"],
+    files: ["__tests__/**/*.ts"],
     languageOptions: {
       parserOptions: {
-        project: "./src/__tests__/tsconfig.json",
+        project: "./__tests__/tsconfig.json",
         tsconfigRootDir: import.meta.dirname,
       },
     },

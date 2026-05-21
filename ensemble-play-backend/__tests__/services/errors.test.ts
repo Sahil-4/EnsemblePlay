@@ -1,4 +1,4 @@
-import { ServiceError, SERVICE_ERROR } from "../../services/errors.js";
+import { ServiceError, SERVICE_ERROR } from "../../src/services/errors.js";
 
 describe("SERVICE_ERROR constants", () => {
   it("defines ROOM_NOT_FOUND", () => {

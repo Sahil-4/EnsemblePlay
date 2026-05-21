@@ -1,9 +1,9 @@
-import MessageService from "../../services/message.service.js";
-import type { RoomRepository } from "../../repositories/room.repository.js";
-import { ServiceError } from "../../services/errors.js";
-import Message from "../../models/Message.js";
-import Room from "../../models/Room.js";
-import Viewer from "../../models/Viewer.js";
+import MessageService from "../../src/services/message.service.js";
+import type { RoomRepository } from "../../src/repositories/room.repository.js";
+import { ServiceError } from "../../src/services/errors.js";
+import Message from "../../src/models/Message.js";
+import Room from "../../src/models/Room.js";
+import Viewer from "../../src/models/Viewer.js";
 
 describe("MessageService", () => {
   const HOST_SOCKET = "host-socket";

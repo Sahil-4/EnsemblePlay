@@ -1,4 +1,4 @@
-import { getRoomCode } from "../../utils/getRoomCode.js";
+import { getRoomCode } from "../../src/utils/getRoomCode.js";
 
 describe("getRoomCode", () => {
   it("returns a string", () => {

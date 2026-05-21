@@ -1,9 +1,9 @@
-import RoomService from "../../services/room.service.js";
-import type { RoomRepository } from "../../repositories/room.repository.js";
-import type { SessionRepository } from "../../repositories/session.repository.js";
-import { ServiceError } from "../../services/errors.js";
-import Room from "../../models/Room.js";
-import Viewer from "../../models/Viewer.js";
+import RoomService from "../../src/services/room.service.js";
+import type { RoomRepository } from "../../src/repositories/room.repository.js";
+import type { SessionRepository } from "../../src/repositories/session.repository.js";
+import { ServiceError } from "../../src/services/errors.js";
+import Room from "../../src/models/Room.js";
+import Viewer from "../../src/models/Viewer.js";
 
 const makeRoomRepo = (): RoomRepository => {
   const store = new Map<string, Room>();

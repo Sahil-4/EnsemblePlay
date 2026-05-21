@@ -1,6 +1,6 @@
-import Room from "../../models/Room.js";
-import Viewer from "../../models/Viewer.js";
-import Message from "../../models/Message.js";
+import Room from "../../src/models/Room.js";
+import Viewer from "../../src/models/Viewer.js";
+import Message from "../../src/models/Message.js";
 
 describe("Room", () => {
   let host: Viewer;

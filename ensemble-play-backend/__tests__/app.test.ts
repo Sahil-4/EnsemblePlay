@@ -1,5 +1,5 @@
 import request from "supertest";
-import app from "../app.js";
+import app from "../src/app.js";
 
 describe("GET /", () => {
   it("returns HTTP 200", async () => {

@@ -1,8 +1,8 @@
-import PlaybackService from "../../services/playback.service.js";
-import type { RoomRepository } from "../../repositories/room.repository.js";
-import { ServiceError } from "../../services/errors.js";
-import Room from "../../models/Room.js";
-import Viewer from "../../models/Viewer.js";
+import PlaybackService from "../../src/services/playback.service.js";
+import type { RoomRepository } from "../../src/repositories/room.repository.js";
+import { ServiceError } from "../../src/services/errors.js";
+import Room from "../../src/models/Room.js";
+import Viewer from "../../src/models/Viewer.js";
 
 describe("PlaybackService", () => {
   let roomRepo: RoomRepository;

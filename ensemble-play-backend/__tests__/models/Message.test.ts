@@ -1,4 +1,4 @@
-import Message from "../../models/Message.js";
+import Message from "../../src/models/Message.js";
 
 describe("Message", () => {
   const TIMESTAMP = "Mon, 01 Jan 2024 00:00:00 GMT";
