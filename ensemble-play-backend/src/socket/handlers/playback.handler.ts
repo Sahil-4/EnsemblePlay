@@ -9,7 +9,7 @@ export const registerPlaybackHandlers = (
   controller: PlaybackController = playbackController,
 ): void => {
   socket.on(EVENTS.SET_VIDEO_SOURCE, (payload: unknown) =>
-    controller.setVideoSource(socket, payload),
+    controller.setVideoSource(socket, io, payload),
   );
   socket.on(EVENTS.GET_PLAYBACK_INFO, (payload: unknown) =>
     controller.getPlaybackInfo(socket, payload),

@@ -15,13 +15,13 @@ import { emitControllerError, emitValidationError } from "./socket-controller.ut
 class PlaybackController {
   constructor(private readonly service: PlaybackService) {}
 
-  setVideoSource(socket: SocketServerT, payload: unknown): void {
+  setVideoSource(socket: SocketServerT, io: IOServerT, payload: unknown): void {
     const validation = validateSetVideoSourceDTO(payload);
     if (!emitValidationError(socket, validation)) return;
 
     try {
       const result = this.service.setVideoSource(validation.data.roomId, validation.data.remoteURL);
-      socket.to(validation.data.roomId).emit(EVENTS.SET_VIDEO_SOURCE, successResponse(result));
+      io.to(validation.data.roomId).emit(EVENTS.SET_VIDEO_SOURCE, successResponse(result));
     } catch (error) {
       emitControllerError(socket, error);
     }
