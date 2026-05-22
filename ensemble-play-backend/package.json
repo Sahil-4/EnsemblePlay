@@ -14,7 +14,8 @@
     "deploy": "npm ci && npm run build",
     "dev:watch": "npm run build && concurrently --kill-others-on-fail --names \"compile,server\" -c \"blue,green\" \"npm run compile\" \"npm run dev\"",
     "test": "jest --runInBand",
-    "test:coverage": "jest --runInBand --coverage"
+    "test:coverage": "jest --runInBand --coverage",
+    "test:smoke": "node scripts/smoke-test.mjs"
   },
   "keywords": [],
   "author": "Sahil-4",
