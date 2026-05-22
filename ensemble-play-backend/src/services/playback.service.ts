@@ -6,7 +6,7 @@ import { SERVICE_ERROR, ServiceError } from "./errors.js";
 class PlaybackService {
   constructor(private readonly rooms: RoomRepository) {}
 
-  setVideoSource(roomId: string, remoteURL: string): { remoteURL: string } {
+  setVideoSource(roomId: string, remoteURL: string): { remoteURL: string; serverTime: number } {
     const room = this.rooms.get(roomId);
     if (!room) {
       throw new ServiceError(SERVICE_ERROR.ROOM_NOT_FOUND, "room not found");
@@ -14,7 +14,7 @@ class PlaybackService {
 
     room.setPlaybackRemoteURL(remoteURL);
 
-    return { remoteURL };
+    return { remoteURL, serverTime: Date.now() };
   }
 
   getPlaybackInfo(roomId: string): { playback: Playback } {
@@ -26,43 +26,48 @@ class PlaybackService {
     return { playback: room.getPlaybackInfo() };
   }
 
-  play(roomId: string, playbackTime: number): { playbackTime: number } {
+  play(roomId: string, playbackTime: number): { playbackTime: number; serverTime: number } {
     const room = this.rooms.get(roomId);
     if (!room) {
       throw new ServiceError(SERVICE_ERROR.ROOM_NOT_FOUND, "Room not found");
     }
 
+    const serverTime = Date.now();
     room
       .setPlaybackIsPlaying(true)
       .setPlaybackCurrentTime(playbackTime)
-      .setPlaybackLastSynced(new Date().toUTCString());
+      .setPlaybackLastSynced(new Date(serverTime).toUTCString());
 
-    return { playbackTime };
+    return { playbackTime, serverTime };
   }
 
-  pause(roomId: string, playbackTime: number): { playbackTime: number } {
+  pause(roomId: string, playbackTime: number): { playbackTime: number; serverTime: number } {
     const room = this.rooms.get(roomId);
     if (!room) {
       throw new ServiceError(SERVICE_ERROR.ROOM_NOT_FOUND, "room not found");
     }
 
+    const serverTime = Date.now();
     room
       .setPlaybackIsPlaying(false)
       .setPlaybackCurrentTime(playbackTime)
-      .setPlaybackLastSynced(new Date().toUTCString());
+      .setPlaybackLastSynced(new Date(serverTime).toUTCString());
 
-    return { playbackTime };
+    return { playbackTime, serverTime };
   }
 
-  seek(roomId: string, playbackTime: number): { playbackTime: number } {
+  seek(roomId: string, playbackTime: number): { playbackTime: number; serverTime: number } {
     const room = this.rooms.get(roomId);
     if (!room) {
       throw new ServiceError(SERVICE_ERROR.ROOM_NOT_FOUND, "room not found");
     }
 
-    room.setPlaybackCurrentTime(playbackTime).setPlaybackLastSynced(new Date().toUTCString());
+    const serverTime = Date.now();
+    room
+      .setPlaybackCurrentTime(playbackTime)
+      .setPlaybackLastSynced(new Date(serverTime).toUTCString());
 
-    return { playbackTime };
+    return { playbackTime, serverTime };
   }
 }
 
