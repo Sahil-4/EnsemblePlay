@@ -18,6 +18,7 @@ describe("PlaybackService", () => {
       },
       get: (id) => store.get(id),
       delete: (id) => store.delete(id),
+      getAll: () => [...store.values()],
     };
     service = new PlaybackService(roomRepo);
 
@@ -33,10 +34,12 @@ describe("PlaybackService", () => {
       expect(room.getPlaybackInfo().getRemoteURL()).toBe(url);
     });
 
-    it("returns the remoteURL", () => {
+    it("returns the remoteURL and a serverTime timestamp", () => {
       const url = "https://example.com/video.mp4";
+      const before = Date.now();
       const result = service.setVideoSource(room.getRoomId(), url);
       expect(result.remoteURL).toBe(url);
+      expect(result.serverTime).toBeGreaterThanOrEqual(before);
     });
 
     it("throws ROOM_NOT_FOUND for an unknown room", () => {
@@ -67,9 +70,11 @@ describe("PlaybackService", () => {
       expect(room.getPlaybackInfo().getLastSynced()).not.toBeNull();
     });
 
-    it("returns the playbackTime", () => {
+    it("returns the playbackTime and a serverTime timestamp", () => {
+      const before = Date.now();
       const result = service.play(room.getRoomId(), 10);
       expect(result.playbackTime).toBe(10);
+      expect(result.serverTime).toBeGreaterThanOrEqual(before);
     });
 
     it("throws ROOM_NOT_FOUND for an unknown room", () => {
@@ -85,9 +90,11 @@ describe("PlaybackService", () => {
       expect(room.getPlaybackInfo().getCurrentTime()).toBe(10);
     });
 
-    it("returns the playbackTime", () => {
+    it("returns the playbackTime and a serverTime timestamp", () => {
+      const before = Date.now();
       const result = service.pause(room.getRoomId(), 20);
       expect(result.playbackTime).toBe(20);
+      expect(result.serverTime).toBeGreaterThanOrEqual(before);
     });
 
     it("throws ROOM_NOT_FOUND for an unknown room", () => {
@@ -108,9 +115,11 @@ describe("PlaybackService", () => {
       expect(room.getPlaybackInfo().getLastSynced()).not.toBeNull();
     });
 
-    it("returns the playbackTime", () => {
+    it("returns the playbackTime and a serverTime timestamp", () => {
+      const before = Date.now();
       const result = service.seek(room.getRoomId(), 30);
       expect(result.playbackTime).toBe(30);
+      expect(result.serverTime).toBeGreaterThanOrEqual(before);
     });
 
     it("throws ROOM_NOT_FOUND for an unknown room", () => {

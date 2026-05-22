@@ -21,6 +21,7 @@ describe("MessageService", () => {
       },
       get: (id) => store.get(id),
       delete: (id) => store.delete(id),
+      getAll: () => [...store.values()],
     };
     service = new MessageService(roomRepo);
 

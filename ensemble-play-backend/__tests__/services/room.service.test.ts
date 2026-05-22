@@ -14,6 +14,7 @@ const makeRoomRepo = (): RoomRepository => {
     },
     get: (id) => store.get(id),
     delete: (id) => store.delete(id),
+    getAll: () => [...store.values()],
   };
 };
 
