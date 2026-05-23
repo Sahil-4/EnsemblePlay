@@ -193,13 +193,22 @@ describe("RoomService", () => {
       }
     });
 
-    it("removes the room and clears all sessions when the host disconnects", () => {
+    it("destroys the room and clears all sessions when the host is the only member", () => {
       const { room } = service.createRoom("host-socket", "Alice");
-      service.joinRoom("viewer-socket", "Bob", room.getRoomId());
       service.handleDisconnect("host-socket");
       expect(rooms.get(room.getRoomId())).toBeUndefined();
       expect(sessions.getRoomId("host-socket")).toBeUndefined();
-      expect(sessions.getRoomId("viewer-socket")).toBeUndefined();
+    });
+
+    it("transfers host to first remaining viewer instead of destroying when others are present", () => {
+      const { room } = service.createRoom("host-socket", "Alice");
+      service.joinRoom("viewer-socket", "Bob", room.getRoomId());
+      const result = service.handleDisconnect("host-socket");
+      expect(result.type).toBe("hostTransferred");
+      expect(rooms.get(room.getRoomId())).toBeDefined();
+      expect(sessions.getRoomId("viewer-socket")).toBeDefined();
+      expect(sessions.getRoomId("host-socket")).toBeUndefined();
+      expect(room.getHost().getSocketId()).toBe("viewer-socket");
     });
 
     it("returns type viewerLeft when a non-host viewer disconnects", () => {
@@ -225,6 +234,80 @@ describe("RoomService", () => {
       sessions.map("orphan-socket", "non-existent-room");
       const result = service.handleDisconnect("orphan-socket");
       expect(result.type).toBe("none");
+    });
+  });
+
+  describe("kickViewer", () => {
+    it("removes the target viewer from the room", () => {
+      const { room } = service.createRoom("host-socket", "Alice");
+      service.joinRoom("viewer-socket", "Bob", room.getRoomId());
+      service.kickViewer("host-socket", "viewer-socket", room.getRoomId());
+      const ids = room.getViewersList().map((v) => v.getSocketId());
+      expect(ids).not.toContain("viewer-socket");
+    });
+
+    it("deletes the kicked viewer's session", () => {
+      const { room } = service.createRoom("host-socket", "Alice");
+      service.joinRoom("viewer-socket", "Bob", room.getRoomId());
+      service.kickViewer("host-socket", "viewer-socket", room.getRoomId());
+      expect(sessions.getRoomId("viewer-socket")).toBeUndefined();
+    });
+
+    it("returns roomId and viewerSocketId", () => {
+      const { room } = service.createRoom("host-socket", "Alice");
+      service.joinRoom("viewer-socket", "Bob", room.getRoomId());
+      const result = service.kickViewer("host-socket", "viewer-socket", room.getRoomId());
+      expect(result.roomId).toBe(room.getRoomId());
+      expect(result.viewerSocketId).toBe("viewer-socket");
+    });
+
+    it("throws FORBIDDEN when a non-host tries to kick", () => {
+      const { room } = service.createRoom("host-socket", "Alice");
+      service.joinRoom("viewer-socket", "Bob", room.getRoomId());
+      expect(() => service.kickViewer("viewer-socket", "host-socket", room.getRoomId())).toThrow(
+        ServiceError,
+      );
+    });
+
+    it("throws FORBIDDEN when host tries to kick themselves", () => {
+      const { room } = service.createRoom("host-socket", "Alice");
+      expect(() => service.kickViewer("host-socket", "host-socket", room.getRoomId())).toThrow(
+        ServiceError,
+      );
+    });
+
+    it("throws ROOM_NOT_FOUND for an unknown room", () => {
+      expect(() => service.kickViewer("host-socket", "viewer-socket", "bad-id")).toThrow(
+        ServiceError,
+      );
+    });
+  });
+
+  describe("password protected rooms", () => {
+    it("allows joining a room with no password without providing one", () => {
+      const { room } = service.createRoom("host-socket", "Alice");
+      const result = service.joinRoom("viewer-socket", "Bob", room.getRoomId());
+      expect(result.alreadyJoined).toBe(false);
+    });
+
+    it("allows joining a password-protected room with the correct password", () => {
+      const { room } = service.createRoom("host-socket", "Alice", "secret");
+      const result = service.joinRoom("viewer-socket", "Bob", room.getRoomId(), "secret");
+      expect(result.alreadyJoined).toBe(false);
+    });
+
+    it("throws WRONG_PASSWORD when joining with a wrong password", () => {
+      const { room } = service.createRoom("host-socket", "Alice", "secret");
+      expect(() => service.joinRoom("viewer-socket", "Bob", room.getRoomId(), "wrong")).toThrow(
+        ServiceError,
+      );
+    });
+
+    it("throws WRONG_PASSWORD when joining with no password on a protected room", () => {
+      const { room } = service.createRoom("host-socket", "Alice", "secret");
+      expect(() => service.joinRoom("viewer-socket", "Bob", room.getRoomId())).toThrow(
+        ServiceError,
+      );
     });
   });
 });

@@ -20,6 +20,33 @@ describe("Room", () => {
     expect(room.getHost()).toBe(host);
   });
 
+  it("setHost updates the host", () => {
+    const newHost = new Viewer("new-socket", "ts", "Bob");
+    room.setHost(newHost);
+    expect(room.getHost()).toBe(newHost);
+  });
+
+  describe("password", () => {
+    it("hasPassword returns false when no password is set", () => {
+      expect(room.hasPassword()).toBe(false);
+    });
+
+    it("hasPassword returns true after setPassword", () => {
+      room.setPassword("secret");
+      expect(room.hasPassword()).toBe(true);
+    });
+
+    it("checkPassword returns true for the correct password", () => {
+      room.setPassword("secret");
+      expect(room.checkPassword("secret")).toBe(true);
+    });
+
+    it("checkPassword returns false for the wrong password", () => {
+      room.setPassword("secret");
+      expect(room.checkPassword("wrong")).toBe(false);
+    });
+  });
+
   it("sets expiresAt approximately 3 hours from now", () => {
     const expiresAt = new Date(room.getExpiresAt());
     const diffHours = (expiresAt.getTime() - Date.now()) / (1000 * 60 * 60);
@@ -27,12 +54,12 @@ describe("Room", () => {
     expect(diffHours).toBeLessThan(3.1);
   });
 
-  it("initialises with empty viewers and messages lists", () => {
+  it("initializes with empty viewers and messages lists", () => {
     expect(room.getViewersList()).toEqual([]);
     expect(room.getMessagesList()).toEqual([]);
   });
 
-  it("initialises playback with default values", () => {
+  it("initializes playback with default values", () => {
     const pb = room.getPlaybackInfo();
     expect(pb.remoteURL).toBeNull();
     expect(pb.isPlaying).toBe(false);
