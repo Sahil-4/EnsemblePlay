@@ -26,18 +26,10 @@ class PlaybackService {
     return { playback: room.getPlaybackInfo() };
   }
 
-  play(
-    roomId: string,
-    playbackTime: number,
-    socketId: string,
-  ): { playbackTime: number; serverTime: number } {
+  play(roomId: string, playbackTime: number): { playbackTime: number; serverTime: number } {
     const room = this.rooms.get(roomId);
     if (!room) {
       throw new ServiceError(SERVICE_ERROR.ROOM_NOT_FOUND, "Room not found");
-    }
-
-    if (room.getHost().getSocketId() !== socketId) {
-      throw new ServiceError(SERVICE_ERROR.FORBIDDEN, "only the host can control playback");
     }
 
     const serverTime = Date.now();
@@ -49,18 +41,10 @@ class PlaybackService {
     return { playbackTime, serverTime };
   }
 
-  pause(
-    roomId: string,
-    playbackTime: number,
-    socketId: string,
-  ): { playbackTime: number; serverTime: number } {
+  pause(roomId: string, playbackTime: number): { playbackTime: number; serverTime: number } {
     const room = this.rooms.get(roomId);
     if (!room) {
       throw new ServiceError(SERVICE_ERROR.ROOM_NOT_FOUND, "room not found");
-    }
-
-    if (room.getHost().getSocketId() !== socketId) {
-      throw new ServiceError(SERVICE_ERROR.FORBIDDEN, "only the host can control playback");
     }
 
     const serverTime = Date.now();
@@ -72,18 +56,10 @@ class PlaybackService {
     return { playbackTime, serverTime };
   }
 
-  seek(
-    roomId: string,
-    playbackTime: number,
-    socketId: string,
-  ): { playbackTime: number; serverTime: number } {
+  seek(roomId: string, playbackTime: number): { playbackTime: number; serverTime: number } {
     const room = this.rooms.get(roomId);
     if (!room) {
       throw new ServiceError(SERVICE_ERROR.ROOM_NOT_FOUND, "room not found");
-    }
-
-    if (room.getHost().getSocketId() !== socketId) {
-      throw new ServiceError(SERVICE_ERROR.FORBIDDEN, "only the host can control playback");
     }
 
     const serverTime = Date.now();
