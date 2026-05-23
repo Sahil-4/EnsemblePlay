@@ -12,11 +12,12 @@ type ViewerSummary = {
   displayName: string;
 };
 
-type DisconnectResult =
-  | { type: "none" }
-  | { type: "roomDestroyed"; roomId: string }
+type DepartureResult =
   | { type: "viewerLeft"; roomId: string; viewerSocketId: string }
+  | { type: "roomDestroyed"; roomId: string }
   | { type: "hostTransferred"; roomId: string; newHost: { socketId: string; displayName: string } };
+
+type DisconnectResult = { type: "none" } | DepartureResult;
 
 class RoomService {
   constructor(
@@ -24,7 +25,11 @@ class RoomService {
     private readonly sessions: SessionRepository,
   ) {}
 
-  createRoom(socketId: string, displayName: string, password?: string): { host: Viewer; room: Room } {
+  createRoom(
+    socketId: string,
+    displayName: string,
+    password?: string,
+  ): { host: Viewer; room: Room } {
     const host = new Viewer(socketId, new Date().toUTCString(), displayName);
     const room = new Room(host);
 
@@ -104,13 +109,17 @@ class RoomService {
     return { roomId, viewerSocketId: targetSocketId };
   }
 
-  leaveRoom(socketId: string, roomId: string): { roomId: string; viewerSocketId: string } {
+  leaveRoom(socketId: string, roomId: string): DepartureResult {
     const room = this.getExistingRoom(roomId);
+
+    if (socketId === room.getHost().getSocketId()) {
+      return this.handleHostDeparture(room, socketId, roomId);
+    }
 
     room.removeViewer(socketId);
     this.sessions.delete(socketId);
 
-    return { roomId, viewerSocketId: socketId };
+    return { type: "viewerLeft", roomId, viewerSocketId: socketId };
   }
 
   setViewerReady(
@@ -138,28 +147,32 @@ class RoomService {
     }
 
     if (socketId === room.getHost().getSocketId()) {
-      const remaining = room.getViewersList().filter((v) => v.getSocketId() !== socketId);
-
-      if (remaining.length === 0) {
-        this.clearRoomSessions(room);
-        this.rooms.delete(roomId);
-        return { type: "roomDestroyed", roomId };
-      }
-
-      const newHost = remaining[0];
-      room.setHost(newHost);
-      room.removeViewer(socketId);
-      this.sessions.delete(socketId);
-      return {
-        type: "hostTransferred",
-        roomId,
-        newHost: { socketId: newHost.getSocketId(), displayName: newHost.getDisplayName() },
-      };
+      return this.handleHostDeparture(room, socketId, roomId);
     }
 
     this.sessions.delete(socketId);
     room.removeViewer(socketId);
     return { type: "viewerLeft", roomId, viewerSocketId: socketId };
+  }
+
+  private handleHostDeparture(room: Room, socketId: string, roomId: string): DepartureResult {
+    const remaining = room.getViewersList().filter((v) => v.getSocketId() !== socketId);
+
+    if (remaining.length === 0) {
+      this.clearRoomSessions(room);
+      this.rooms.delete(roomId);
+      return { type: "roomDestroyed", roomId };
+    }
+
+    const newHost = remaining[0];
+    room.setHost(newHost);
+    room.removeViewer(socketId);
+    this.sessions.delete(socketId);
+    return {
+      type: "hostTransferred",
+      roomId,
+      newHost: { socketId: newHost.getSocketId(), displayName: newHost.getDisplayName() },
+    };
   }
 
   private getExistingRoom(roomId: string): Room {

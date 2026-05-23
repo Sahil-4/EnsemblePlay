@@ -86,19 +86,30 @@ class RoomController {
     }
   }
 
-  async leaveRoom(socket: SocketServerT, payload: unknown): Promise<void> {
+  async leaveRoom(socket: SocketServerT, io: IOServerT, payload: unknown): Promise<void> {
     const validation = validateLeaveRoomDTO(payload);
     if (!emitValidationError(socket, validation)) return;
 
     try {
       const result = this.service.leaveRoom(socket.id, validation.data.roomId);
       await socket.leave(result.roomId);
-      socket.to(result.roomId).emit(
-        EVENTS.VIEWER_LEFT,
-        successResponse({
-          viewerSocketId: result.viewerSocketId,
-        }),
-      );
+
+      if (result.type === "roomDestroyed") {
+        io.to(result.roomId).emit(
+          EVENTS.ROOM_DESTROYED,
+          successResponse({ roomId: result.roomId }),
+        );
+        return;
+      }
+
+      if (result.type === "hostTransferred") {
+        io.to(result.roomId).emit(EVENTS.HOST_TRANSFERRED, successResponse(result));
+        return;
+      }
+
+      socket
+        .to(result.roomId)
+        .emit(EVENTS.VIEWER_LEFT, successResponse({ viewerSocketId: result.viewerSocketId }));
     } catch (error) {
       emitControllerError(socket, error);
     }
