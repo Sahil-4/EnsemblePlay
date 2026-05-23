@@ -16,5 +16,6 @@ export const registerRoomHandlers = (
   socket.on(EVENTS.VIEWER_UNREADY, (payload: unknown) =>
     controller.setViewerUnready(socket, payload),
   );
+  socket.on(EVENTS.KICK_VIEWER, (payload: unknown) => controller.kickViewer(socket, io, payload));
   socket.on(EVENTS.DISCONNECT, () => controller.disconnect(socket, io));
 };

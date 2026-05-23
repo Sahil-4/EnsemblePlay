@@ -1,5 +1,6 @@
 export type CreateRoomDTO = {
   displayName: string;
+  password?: string;
 };
 
 export type DestroyRoomDTO = {
@@ -9,6 +10,12 @@ export type DestroyRoomDTO = {
 export type JoinRoomDTO = {
   roomId: string;
   displayName: string;
+  password?: string;
+};
+
+export type KickViewerDTO = {
+  roomId: string;
+  targetSocketId: string;
 };
 
 export type LeaveRoomDTO = {
@@ -100,7 +107,15 @@ export const validateCreateRoomDTO = (payload: unknown): ValidationResult<Create
   const displayName = validateString(record.data.displayName, "displayName");
   if (!displayName.success) return displayName;
 
-  return { success: true, data: { displayName: displayName.data } };
+  const data: CreateRoomDTO = { displayName: displayName.data };
+
+  if (record.data.password !== undefined) {
+    const password = validateString(record.data.password, "password");
+    if (!password.success) return password;
+    data.password = password.data;
+  }
+
+  return { success: true, data };
 };
 
 export const validateDestroyRoomDTO = (payload: unknown): ValidationResult<DestroyRoomDTO> =>
@@ -116,7 +131,28 @@ export const validateJoinRoomDTO = (payload: unknown): ValidationResult<JoinRoom
   const displayName = validateString(record.data.displayName, "displayName");
   if (!displayName.success) return displayName;
 
-  return { success: true, data: { roomId: room.data.roomId, displayName: displayName.data } };
+  const data: JoinRoomDTO = { roomId: room.data.roomId, displayName: displayName.data };
+
+  if (record.data.password !== undefined) {
+    const password = validateString(record.data.password, "password");
+    if (!password.success) return password;
+    data.password = password.data;
+  }
+
+  return { success: true, data };
+};
+
+export const validateKickViewerDTO = (payload: unknown): ValidationResult<KickViewerDTO> => {
+  const room = validateRoomIdPayload<DestroyRoomDTO>(payload);
+  if (!room.success) return room;
+
+  const record = validateRecord(payload);
+  if (!record.success) return record;
+
+  const targetSocketId = validateString(record.data.targetSocketId, "targetSocketId");
+  if (!targetSocketId.success) return targetSocketId;
+
+  return { success: true, data: { roomId: room.data.roomId, targetSocketId: targetSocketId.data } };
 };
 
 export const validateLeaveRoomDTO = (payload: unknown): ValidationResult<LeaveRoomDTO> =>

@@ -3,6 +3,7 @@ import {
   validateCreateRoomDTO,
   validateDestroyRoomDTO,
   validateJoinRoomDTO,
+  validateKickViewerDTO,
   validateLeaveRoomDTO,
   validateViewerReadyDTO,
   validateViewerUnreadyDTO,
@@ -22,7 +23,11 @@ class RoomController {
     if (!emitValidationError(socket, validation)) return;
 
     try {
-      const { host, room } = this.service.createRoom(socket.id, validation.data.displayName);
+      const { host, room } = this.service.createRoom(
+        socket.id,
+        validation.data.displayName,
+        validation.data.password,
+      );
       await socket.join(room.getRoomId());
       socket.emit(EVENTS.ROOM_CREATED, successResponse({ host, room }));
     } catch (error) {
@@ -51,6 +56,7 @@ class RoomController {
         socket.id,
         validation.data.displayName,
         validation.data.roomId,
+        validation.data.password,
       );
 
       if (result.alreadyJoined) {
@@ -68,6 +74,11 @@ class RoomController {
     } catch (error) {
       if (error instanceof ServiceError && error.code === SERVICE_ERROR.ROOM_NOT_FOUND) {
         socket.emit(EVENTS.ROOM_JOIN_FAILED, errorResponse("room not found"));
+        return;
+      }
+
+      if (error instanceof ServiceError && error.code === SERVICE_ERROR.WRONG_PASSWORD) {
+        socket.emit(EVENTS.ROOM_JOIN_FAILED, errorResponse("wrong password"));
         return;
       }
 
@@ -127,6 +138,23 @@ class RoomController {
     }
   }
 
+  kickViewer(socket: SocketServerT, io: IOServerT, payload: unknown): void {
+    const validation = validateKickViewerDTO(payload);
+    if (!emitValidationError(socket, validation)) return;
+
+    try {
+      const result = this.service.kickViewer(
+        socket.id,
+        validation.data.targetSocketId,
+        validation.data.roomId,
+      );
+      io.to(result.roomId).emit(EVENTS.VIEWER_KICKED, successResponse(result));
+      io.sockets.sockets.get(result.viewerSocketId)?.disconnect(true);
+    } catch (error) {
+      emitControllerError(socket, error);
+    }
+  }
+
   disconnect(socket: SocketServerT, io: IOServerT): void {
     try {
       const result = this.service.handleDisconnect(socket.id);
@@ -136,6 +164,11 @@ class RoomController {
           EVENTS.ROOM_DESTROYED,
           successResponse({ roomId: result.roomId }),
         );
+        return;
+      }
+
+      if (result.type === "hostTransferred") {
+        io.to(result.roomId).emit(EVENTS.HOST_TRANSFERRED, successResponse(result));
         return;
       }
 

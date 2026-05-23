@@ -9,6 +9,7 @@ import type {
   DestroyRoomDTO,
   GetPlaybackInfoDTO,
   JoinRoomDTO,
+  KickViewerDTO,
   LeaveRoomDTO,
   PauseDTO,
   PlayDTO,
@@ -28,6 +29,7 @@ export interface ClientToServerEvents {
   [EVENTS.LEAVE_ROOM]: (args: LeaveRoomDTO) => void;
   [EVENTS.VIEWER_READY]: (args: ViewerReadyDTO) => void;
   [EVENTS.VIEWER_UNREADY]: (args: ViewerUnreadyDTO) => void;
+  [EVENTS.KICK_VIEWER]: (args: KickViewerDTO) => void;
   [EVENTS.SEND_MESSAGE]: (args: SendMessageDTO) => void;
   [EVENTS.SET_VIDEO_SOURCE]: (args: SetVideoSourceDTO) => void;
   [EVENTS.GET_PLAYBACK_INFO]: (args: GetPlaybackInfoDTO) => void;
@@ -49,12 +51,18 @@ export interface ServerToClientEvents {
   [EVENTS.VIEWER_LEFT]: (res: SocketResponse<{ viewerSocketId: string }>) => void;
   [EVENTS.VIEWER_READY]: (res: SocketResponse<{ viewerSocketId: string }>) => void;
   [EVENTS.VIEWER_UNREADY]: (res: SocketResponse<{ viewerSocketId: string }>) => void;
+  [EVENTS.VIEWER_KICKED]: (res: SocketResponse<{ roomId: string; viewerSocketId: string }>) => void;
+  [EVENTS.HOST_TRANSFERRED]: (
+    res: SocketResponse<{ roomId: string; newHost: { socketId: string; displayName: string } }>,
+  ) => void;
   [EVENTS.RECEIVE_MESSAGE]: (res: SocketResponse<{ message: Message }>) => void;
-  [EVENTS.SET_VIDEO_SOURCE]: (res: SocketResponse<{ remoteURL: string }>) => void;
+  [EVENTS.SET_VIDEO_SOURCE]: (
+    res: SocketResponse<{ remoteURL: string; serverTime: number }>,
+  ) => void;
   [EVENTS.GET_PLAYBACK_INFO]: (res: SocketResponse<{ playback: Playback }>) => void;
-  [EVENTS.PLAY]: (res: SocketResponse<{ playbackTime: number }>) => void;
-  [EVENTS.PAUSE]: (res: SocketResponse<{ playbackTime: number }>) => void;
-  [EVENTS.SEEK]: (res: SocketResponse<{ playbackTime: number }>) => void;
+  [EVENTS.PLAY]: (res: SocketResponse<{ playbackTime: number; serverTime: number }>) => void;
+  [EVENTS.PAUSE]: (res: SocketResponse<{ playbackTime: number; serverTime: number }>) => void;
+  [EVENTS.SEEK]: (res: SocketResponse<{ playbackTime: number; serverTime: number }>) => void;
   [EVENTS.ERROR]: (res: SocketResponse<{ message: string }>) => void;
 }
 

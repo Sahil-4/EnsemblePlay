@@ -44,7 +44,11 @@ class PlaybackController {
     if (!emitValidationError(socket, validation)) return;
 
     try {
-      const result = this.service.play(validation.data.roomId, validation.data.playbackTime);
+      const result = this.service.play(
+        validation.data.roomId,
+        validation.data.playbackTime,
+        socket.id,
+      );
       io.to(validation.data.roomId).emit(EVENTS.PLAY, successResponse(result));
     } catch (error) {
       emitControllerError(socket, error);
@@ -56,7 +60,11 @@ class PlaybackController {
     if (!emitValidationError(socket, validation)) return;
 
     try {
-      const result = this.service.pause(validation.data.roomId, validation.data.playbackTime);
+      const result = this.service.pause(
+        validation.data.roomId,
+        validation.data.playbackTime,
+        socket.id,
+      );
       io.to(validation.data.roomId).emit(EVENTS.PAUSE, successResponse(result));
     } catch (error) {
       emitControllerError(socket, error);
@@ -68,7 +76,11 @@ class PlaybackController {
     if (!emitValidationError(socket, validation)) return;
 
     try {
-      const result = this.service.seek(validation.data.roomId, validation.data.playbackTime);
+      const result = this.service.seek(
+        validation.data.roomId,
+        validation.data.playbackTime,
+        socket.id,
+      );
       io.to(validation.data.roomId).emit(EVENTS.SEEK, successResponse(result));
     } catch (error) {
       emitControllerError(socket, error);

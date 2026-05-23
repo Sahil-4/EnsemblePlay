@@ -15,7 +15,8 @@ type ViewerSummary = {
 type DisconnectResult =
   | { type: "none" }
   | { type: "roomDestroyed"; roomId: string }
-  | { type: "viewerLeft"; roomId: string; viewerSocketId: string };
+  | { type: "viewerLeft"; roomId: string; viewerSocketId: string }
+  | { type: "hostTransferred"; roomId: string; newHost: { socketId: string; displayName: string } };
 
 class RoomService {
   constructor(
@@ -23,10 +24,11 @@ class RoomService {
     private readonly sessions: SessionRepository,
   ) {}
 
-  createRoom(socketId: string, displayName: string): { host: Viewer; room: Room } {
+  createRoom(socketId: string, displayName: string, password?: string): { host: Viewer; room: Room } {
     const host = new Viewer(socketId, new Date().toUTCString(), displayName);
     const room = new Room(host);
 
+    if (password) room.setPassword(password);
     room.addViewer(host);
     this.rooms.save(room);
     this.sessions.map(socketId, room.getRoomId());
@@ -51,6 +53,7 @@ class RoomService {
     socketId: string,
     displayName: string,
     roomId: string,
+    password?: string,
   ): { alreadyJoined: boolean; room: Room; viewer?: ViewerSummary } {
     const room = this.getExistingRoom(roomId);
     const existingViewer = room
@@ -59,6 +62,10 @@ class RoomService {
 
     if (existingViewer) {
       return { alreadyJoined: true, room };
+    }
+
+    if (room.hasPassword() && !room.checkPassword(password ?? "")) {
+      throw new ServiceError(SERVICE_ERROR.WRONG_PASSWORD, "wrong password");
     }
 
     const viewer = new Viewer(socketId, new Date().toUTCString(), displayName);
@@ -74,6 +81,27 @@ class RoomService {
         displayName: viewer.getDisplayName(),
       },
     };
+  }
+
+  kickViewer(
+    hostSocketId: string,
+    targetSocketId: string,
+    roomId: string,
+  ): { roomId: string; viewerSocketId: string } {
+    const room = this.getExistingRoom(roomId);
+
+    if (room.getHost().getSocketId() !== hostSocketId) {
+      throw new ServiceError(SERVICE_ERROR.FORBIDDEN, "only the host can kick viewers");
+    }
+
+    if (targetSocketId === hostSocketId) {
+      throw new ServiceError(SERVICE_ERROR.FORBIDDEN, "host cannot kick themselves");
+    }
+
+    room.removeViewer(targetSocketId);
+    this.sessions.delete(targetSocketId);
+
+    return { roomId, viewerSocketId: targetSocketId };
   }
 
   leaveRoom(socketId: string, roomId: string): { roomId: string; viewerSocketId: string } {
@@ -110,9 +138,23 @@ class RoomService {
     }
 
     if (socketId === room.getHost().getSocketId()) {
-      this.clearRoomSessions(room);
-      this.rooms.delete(roomId);
-      return { type: "roomDestroyed", roomId };
+      const remaining = room.getViewersList().filter((v) => v.getSocketId() !== socketId);
+
+      if (remaining.length === 0) {
+        this.clearRoomSessions(room);
+        this.rooms.delete(roomId);
+        return { type: "roomDestroyed", roomId };
+      }
+
+      const newHost = remaining[0];
+      room.setHost(newHost);
+      room.removeViewer(socketId);
+      this.sessions.delete(socketId);
+      return {
+        type: "hostTransferred",
+        roomId,
+        newHost: { socketId: newHost.getSocketId(), displayName: newHost.getDisplayName() },
+      };
     }
 
     this.sessions.delete(socketId);

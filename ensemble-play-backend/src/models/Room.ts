@@ -10,6 +10,7 @@ class Room {
   playbackInfo: Playback;
   viewers: Array<Viewer>;
   messages: Array<Message>;
+  private password?: string;
 
   constructor(host: Viewer) {
     this._id = getRoomCode();
@@ -28,8 +29,26 @@ class Room {
     return this.host;
   }
 
+  setHost(viewer: Viewer) {
+    this.host = viewer;
+    return this;
+  }
+
   getExpiresAt() {
     return this.expiresAt;
+  }
+
+  setPassword(password: string) {
+    this.password = password;
+    return this;
+  }
+
+  hasPassword(): boolean {
+    return this.password !== undefined && this.password.length > 0;
+  }
+
+  checkPassword(pwd: string): boolean {
+    return this.password === pwd;
   }
 
   getPlaybackInfo() {
@@ -85,6 +104,17 @@ class Room {
   addMessage(message: Message) {
     this.messages.push(message);
     return this;
+  }
+
+  toJSON() {
+    return {
+      _id: this._id,
+      host: this.host,
+      expiresAt: this.expiresAt,
+      playbackInfo: this.playbackInfo,
+      viewers: this.viewers,
+      messages: this.messages,
+    };
   }
 }
 
