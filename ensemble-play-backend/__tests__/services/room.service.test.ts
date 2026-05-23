@@ -155,12 +155,32 @@ describe("RoomService", () => {
       expect(sessions.getRoomId("viewer-socket")).toBeUndefined();
     });
 
-    it("returns roomId and viewerSocketId", () => {
+    it("returns viewerLeft with roomId and viewerSocketId for a non-host", () => {
       const { room } = service.createRoom("host-socket", "Alice");
       service.joinRoom("viewer-socket", "Bob", room.getRoomId());
       const result = service.leaveRoom("viewer-socket", room.getRoomId());
-      expect(result.roomId).toBe(room.getRoomId());
-      expect(result.viewerSocketId).toBe("viewer-socket");
+      expect(result.type).toBe("viewerLeft");
+      if (result.type === "viewerLeft") {
+        expect(result.roomId).toBe(room.getRoomId());
+        expect(result.viewerSocketId).toBe("viewer-socket");
+      }
+    });
+
+    it("returns roomDestroyed when the host leaves and was the only member", () => {
+      const { room } = service.createRoom("host-socket", "Alice");
+      const result = service.leaveRoom("host-socket", room.getRoomId());
+      expect(result.type).toBe("roomDestroyed");
+      expect(rooms.get(room.getRoomId())).toBeUndefined();
+    });
+
+    it("returns hostTransferred and promotes next viewer when host leaves with others present", () => {
+      const { room } = service.createRoom("host-socket", "Alice");
+      service.joinRoom("viewer-socket", "Bob", room.getRoomId());
+      const result = service.leaveRoom("host-socket", room.getRoomId());
+      expect(result.type).toBe("hostTransferred");
+      expect(room.getHost().getSocketId()).toBe("viewer-socket");
+      expect(rooms.get(room.getRoomId())).toBeDefined();
+      expect(sessions.getRoomId("host-socket")).toBeUndefined();
     });
   });
 

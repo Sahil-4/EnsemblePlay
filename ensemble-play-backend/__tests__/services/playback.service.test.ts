@@ -60,82 +60,70 @@ describe("PlaybackService", () => {
 
   describe("play", () => {
     it("sets isPlaying to true and updates currentTime", () => {
-      service.play(room.getRoomId(), 15.5, "host-socket");
+      service.play(room.getRoomId(), 15.5);
       expect(room.getPlaybackInfo().getIsPlaying()).toBe(true);
       expect(room.getPlaybackInfo().getCurrentTime()).toBe(15.5);
     });
 
     it("updates lastSynced to a non-null value", () => {
-      service.play(room.getRoomId(), 0, "host-socket");
+      service.play(room.getRoomId(), 0);
       expect(room.getPlaybackInfo().getLastSynced()).not.toBeNull();
     });
 
     it("returns the playbackTime and a serverTime timestamp", () => {
       const before = Date.now();
-      const result = service.play(room.getRoomId(), 10, "host-socket");
+      const result = service.play(room.getRoomId(), 10);
       expect(result.playbackTime).toBe(10);
       expect(result.serverTime).toBeGreaterThanOrEqual(before);
     });
 
     it("throws ROOM_NOT_FOUND for an unknown room", () => {
-      expect(() => service.play("bad-room", 0, "host-socket")).toThrow(ServiceError);
-    });
-
-    it("throws FORBIDDEN when a non-host calls play", () => {
-      expect(() => service.play(room.getRoomId(), 0, "viewer-socket")).toThrow(ServiceError);
+      expect(() => service.play("bad-room", 0)).toThrow(ServiceError);
     });
   });
 
   describe("pause", () => {
     it("sets isPlaying to false and updates currentTime", () => {
-      service.play(room.getRoomId(), 10, "host-socket");
-      service.pause(room.getRoomId(), 10, "host-socket");
+      service.play(room.getRoomId(), 10);
+      service.pause(room.getRoomId(), 10);
       expect(room.getPlaybackInfo().getIsPlaying()).toBe(false);
       expect(room.getPlaybackInfo().getCurrentTime()).toBe(10);
     });
 
     it("returns the playbackTime and a serverTime timestamp", () => {
       const before = Date.now();
-      const result = service.pause(room.getRoomId(), 20, "host-socket");
+      const result = service.pause(room.getRoomId(), 20);
       expect(result.playbackTime).toBe(20);
       expect(result.serverTime).toBeGreaterThanOrEqual(before);
     });
 
     it("throws ROOM_NOT_FOUND for an unknown room", () => {
-      expect(() => service.pause("bad-room", 0, "host-socket")).toThrow(ServiceError);
-    });
-
-    it("throws FORBIDDEN when a non-host calls pause", () => {
-      expect(() => service.pause(room.getRoomId(), 0, "viewer-socket")).toThrow(ServiceError);
+      expect(() => service.pause("bad-room", 0)).toThrow(ServiceError);
     });
   });
 
   describe("seek", () => {
     it("updates currentTime without changing isPlaying", () => {
-      service.play(room.getRoomId(), 0, "host-socket");
-      service.seek(room.getRoomId(), 45, "host-socket");
+      service.play(room.getRoomId(), 0);
+      service.seek(room.getRoomId(), 45);
       expect(room.getPlaybackInfo().getIsPlaying()).toBe(true);
       expect(room.getPlaybackInfo().getCurrentTime()).toBe(45);
     });
 
     it("updates lastSynced", () => {
-      service.seek(room.getRoomId(), 5, "host-socket");
+      service.seek(room.getRoomId(), 5);
       expect(room.getPlaybackInfo().getLastSynced()).not.toBeNull();
     });
 
     it("returns the playbackTime and a serverTime timestamp", () => {
       const before = Date.now();
-      const result = service.seek(room.getRoomId(), 30, "host-socket");
+      const result = service.seek(room.getRoomId(), 30);
       expect(result.playbackTime).toBe(30);
       expect(result.serverTime).toBeGreaterThanOrEqual(before);
     });
 
     it("throws ROOM_NOT_FOUND for an unknown room", () => {
-      expect(() => service.seek("bad-room", 0, "host-socket")).toThrow(ServiceError);
-    });
-
-    it("throws FORBIDDEN when a non-host calls seek", () => {
-      expect(() => service.seek(room.getRoomId(), 0, "viewer-socket")).toThrow(ServiceError);
+      expect(() => service.seek("bad-room", 0)).toThrow(ServiceError);
     });
   });
 });
