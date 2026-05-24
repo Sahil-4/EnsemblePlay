@@ -1,9 +1,35 @@
 import { Router } from "express";
-import type { Request, Response } from "express";
+import type { Request, Response, NextFunction } from "express";
 import type Room from "../models/Room.js";
 import { roomRepository } from "../repositories/room.repository.js";
+import { config } from "../config.js";
 
 const adminRouter = Router();
+
+adminRouter.use((_: Request, res: Response, next: NextFunction) => {
+  if (!config.adminToken) {
+    res.status(503).json({ error: "Admin panel not configured: ADMIN_TOKEN is not set" });
+    return;
+  }
+
+  const auth = _.headers.authorization ?? "";
+  if (!auth.startsWith("Basic ")) {
+    res.setHeader("WWW-Authenticate", 'Basic realm="EnsemblePlay Admin"');
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  const credentials = Buffer.from(auth.slice("Basic ".length), "base64").toString("utf-8");
+  const password = credentials.split(":").slice(1).join(":");
+
+  if (password !== config.adminToken) {
+    res.setHeader("WWW-Authenticate", 'Basic realm="EnsemblePlay Admin"');
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+
+  next();
+});
 
 const toRoomSummary = (room: Room) => ({
   roomId: room.getRoomId(),
