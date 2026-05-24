@@ -1,3 +1,5 @@
+import { config } from "../config.js";
+
 export type CreateRoomDTO = {
   displayName: string;
   password?: string;
@@ -64,9 +66,17 @@ type ValidationResult<T> = { success: true; data: T } | { success: false; error:
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
-const validateString = (value: unknown, field: string): ValidationResult<string> => {
+const validateString = (
+  value: unknown,
+  field: string,
+  maxLength?: number,
+): ValidationResult<string> => {
   if (typeof value !== "string") {
     return { success: false, error: `${field} must be a string` };
+  }
+
+  if (maxLength !== undefined && value.length > maxLength) {
+    return { success: false, error: `${field} must be at most ${maxLength} characters` };
   }
 
   return { success: true, data: value };
@@ -104,13 +114,17 @@ export const validateCreateRoomDTO = (payload: unknown): ValidationResult<Create
   const record = validateRecord(payload);
   if (!record.success) return record;
 
-  const displayName = validateString(record.data.displayName, "displayName");
+  const displayName = validateString(
+    record.data.displayName,
+    "displayName",
+    config.maxDisplayNameLen,
+  );
   if (!displayName.success) return displayName;
 
   const data: CreateRoomDTO = { displayName: displayName.data };
 
   if (record.data.password !== undefined) {
-    const password = validateString(record.data.password, "password");
+    const password = validateString(record.data.password, "password", config.maxPasswordLen);
     if (!password.success) return password;
     data.password = password.data;
   }
@@ -128,13 +142,17 @@ export const validateJoinRoomDTO = (payload: unknown): ValidationResult<JoinRoom
   const record = validateRecord(payload);
   if (!record.success) return record;
 
-  const displayName = validateString(record.data.displayName, "displayName");
+  const displayName = validateString(
+    record.data.displayName,
+    "displayName",
+    config.maxDisplayNameLen,
+  );
   if (!displayName.success) return displayName;
 
   const data: JoinRoomDTO = { roomId: room.data.roomId, displayName: displayName.data };
 
   if (record.data.password !== undefined) {
-    const password = validateString(record.data.password, "password");
+    const password = validateString(record.data.password, "password", config.maxPasswordLen);
     if (!password.success) return password;
     data.password = password.data;
   }
@@ -171,7 +189,11 @@ export const validateSendMessageDTO = (payload: unknown): ValidationResult<SendM
   const record = validateRecord(payload);
   if (!record.success) return record;
 
-  const messageContent = validateString(record.data.messageContent, "messageContent");
+  const messageContent = validateString(
+    record.data.messageContent,
+    "messageContent",
+    config.maxMessageLen,
+  );
   if (!messageContent.success) return messageContent;
 
   return { success: true, data: { roomId: room.data.roomId, messageContent: messageContent.data } };
@@ -186,7 +208,7 @@ export const validateSetVideoSourceDTO = (
   const record = validateRecord(payload);
   if (!record.success) return record;
 
-  const remoteURL = validateString(record.data.remoteURL, "remoteURL");
+  const remoteURL = validateString(record.data.remoteURL, "remoteURL", config.maxRemoteUrlLen);
   if (!remoteURL.success) return remoteURL;
 
   return { success: true, data: { roomId: room.data.roomId, remoteURL: remoteURL.data } };

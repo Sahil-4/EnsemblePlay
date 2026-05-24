@@ -6,6 +6,10 @@ class Config {
   readonly adminPanelEnabled: boolean;
   readonly adminToken: string;
   readonly corsOrigins: string | string[];
+  readonly maxDisplayNameLen: number;
+  readonly maxMessageLen: number;
+  readonly maxPasswordLen: number;
+  readonly maxRemoteUrlLen: number;
 
   constructor() {
     dotenv.config();
@@ -16,6 +20,10 @@ class Config {
     this.corsOrigins = process.env.CORS_ORIGINS
       ? process.env.CORS_ORIGINS.split(",").map((s) => s.trim())
       : "*";
+    this.maxDisplayNameLen = Number(process.env.MAX_DISPLAY_NAME_LEN) || 32;
+    this.maxMessageLen = Number(process.env.MAX_MESSAGE_LEN) || 500;
+    this.maxPasswordLen = Number(process.env.MAX_PASSWORD_LEN) || 128;
+    this.maxRemoteUrlLen = Number(process.env.MAX_REMOTE_URL_LEN) || 2048;
   }
 }
 
