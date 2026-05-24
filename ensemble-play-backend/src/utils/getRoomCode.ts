@@ -1,14 +1,20 @@
-export const getRoomCode = (length: number = 6) => {
-  const T = 26 + 10;
-  const options = "Q9TYU102IOPAM75SGHJKLZXCVBNWER84DF63";
+import { randomBytes } from "crypto";
 
-  const code: string[] = [];
+const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+const ALPHABET_LEN = ALPHABET.length; // 36
+// 252 = 7 * 36 — largest multiple of 36 below 256, used to eliminate modulo bias
+const UNBIASED_CEILING = Math.floor(256 / ALPHABET_LEN) * ALPHABET_LEN;
 
-  for (let i = 0; i < length; i++) {
-    const index = Math.floor(Math.random() * 1001);
-    const character = options[index % T];
-    code.push(character);
+export const getRoomCode = (length: number = 8): string => {
+  const result: string[] = [];
+  while (result.length < length) {
+    const bytes = randomBytes(length * 2);
+    for (let i = 0; i < bytes.length && result.length < length; i++) {
+      const b = bytes[i];
+      if (b < UNBIASED_CEILING) {
+        result.push(ALPHABET[b % ALPHABET_LEN]);
+      }
+    }
   }
-
-  return code.join("");
+  return result.join("");
 };

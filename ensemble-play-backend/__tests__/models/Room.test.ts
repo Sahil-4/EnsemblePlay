@@ -11,9 +11,8 @@ describe("Room", () => {
     room = new Room(host);
   });
 
-  it("generates a non-empty string room id", () => {
-    expect(typeof room.getRoomId()).toBe("string");
-    expect(room.getRoomId().length).toBeGreaterThan(0);
+  it("generates an 8-character alphanumeric room id", () => {
+    expect(room.getRoomId()).toMatch(/^[A-Z0-9]{8}$/);
   });
 
   it("sets the host", () => {

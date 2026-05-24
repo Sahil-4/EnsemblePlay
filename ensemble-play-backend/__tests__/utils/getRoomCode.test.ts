@@ -5,8 +5,8 @@ describe("getRoomCode", () => {
     expect(typeof getRoomCode()).toBe("string");
   });
 
-  it("returns a string of default length 6", () => {
-    expect(getRoomCode()).toHaveLength(6);
+  it("returns a string of default length 8", () => {
+    expect(getRoomCode()).toHaveLength(8);
   });
 
   it("returns a string of the requested custom length", () => {
