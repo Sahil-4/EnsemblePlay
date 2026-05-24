@@ -12,10 +12,10 @@ class Room {
   messages: Array<Message>;
   private password?: string;
 
-  constructor(host: Viewer) {
+  constructor(host: Viewer, expiryMs: number = 3 * 60 * 60 * 1000) {
     this._id = getRoomCode();
     this.host = host;
-    this.expiresAt = new Date(new Date().setHours(new Date().getHours() + 3)).toUTCString();
+    this.expiresAt = new Date(Date.now() + expiryMs).toUTCString();
     this.playbackInfo = new Playback();
     this.viewers = new Array<Viewer>();
     this.messages = new Array<Message>();

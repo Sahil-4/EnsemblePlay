@@ -10,6 +10,8 @@ class Config {
   readonly maxMessageLen: number;
   readonly maxPasswordLen: number;
   readonly maxRemoteUrlLen: number;
+  readonly roomExpiryMs: number;
+  readonly roomExpiryCheckMs: number;
 
   constructor() {
     dotenv.config();
@@ -24,6 +26,8 @@ class Config {
     this.maxMessageLen = Number(process.env.MAX_MESSAGE_LEN) || 500;
     this.maxPasswordLen = Number(process.env.MAX_PASSWORD_LEN) || 128;
     this.maxRemoteUrlLen = Number(process.env.MAX_REMOTE_URL_LEN) || 2048;
+    this.roomExpiryMs = Number(process.env.ROOM_EXPIRY_MS) || 0;
+    this.roomExpiryCheckMs = Number(process.env.ROOM_EXPIRY_CHECK_MS) || 60_000;
   }
 }
 

@@ -4,6 +4,7 @@ import type { RoomRepository } from "../repositories/room.repository.js";
 import { roomRepository } from "../repositories/room.repository.js";
 import type { SessionRepository } from "../repositories/session.repository.js";
 import { sessionRepository } from "../repositories/session.repository.js";
+import { config } from "../config.js";
 import { SERVICE_ERROR, ServiceError } from "./errors.js";
 
 type ViewerSummary = {
@@ -31,7 +32,8 @@ class RoomService {
     password?: string,
   ): { host: Viewer; room: Room } {
     const host = new Viewer(socketId, new Date().toUTCString(), displayName);
-    const room = new Room(host);
+    const expiryMs = config.roomExpiryMs > 0 ? config.roomExpiryMs : 3 * 60 * 60 * 1000;
+    const room = new Room(host, expiryMs);
 
     if (password) room.setPassword(password);
     room.addViewer(host);
