@@ -20,7 +20,9 @@ class Config {
     this.adminPanelEnabled = process.env.ADMIN_PANEL_ENABLED === "true";
     this.adminToken = process.env.ADMIN_TOKEN ?? "";
     this.corsOrigins = process.env.CORS_ORIGINS
-      ? process.env.CORS_ORIGINS.split(",").map((s) => s.trim())
+      ? process.env.CORS_ORIGINS === "*"
+        ? "*"
+        : process.env.CORS_ORIGINS.split(",").map((s) => s.trim())
       : "*";
     this.maxDisplayNameLen = Number(process.env.MAX_DISPLAY_NAME_LEN) || 32;
     this.maxMessageLen = Number(process.env.MAX_MESSAGE_LEN) || 500;
