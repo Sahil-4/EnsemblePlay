@@ -25,26 +25,26 @@ import { io } from "socket.io-client";
 
 const SERVER = process.argv[2] ?? process.env.SERVER_URL ?? "http://localhost:5000";
 const EVENT_TIMEOUT_MS = 3000; // max ms to wait for a socket event
-const SETTLE_MS = 200;         // ms for server state to propagate before asserting
+const SETTLE_MS = 200; // ms for server state to propagate before asserting
 
 // ── terminal colors ───────────────────────────────────────────────────────
 
 const c = {
-  ok:      "\x1b[32m",
-  fail:    "\x1b[31m",
+  ok: "\x1b[32m",
+  fail: "\x1b[31m",
   section: "\x1b[36m",
-  reset:   "\x1b[0m",
-  bold:    "\x1b[1m",
-  dim:     "\x1b[2m",
+  reset: "\x1b[0m",
+  bold: "\x1b[1m",
+  dim: "\x1b[2m",
 };
 
 // ── test state ─────────────────────────────────────────────────────────────
 
 const openSockets = [];
-let totalPassed        = 0;
-let totalFailed        = 0;
-let suitesPassed       = 0;
-let suitesFailed       = 0;
+let totalPassed = 0;
+let totalFailed = 0;
+let suitesPassed = 0;
+let suitesFailed = 0;
 let currentSuiteFailed = 0;
 
 // ── helpers ────────────────────────────────────────────────────────────────
@@ -96,7 +96,7 @@ function connect(label) {
 
 /** fetch with an AbortController timeout so HTTP calls never hang. */
 async function get(path, timeoutMs = 5000) {
-  const ac    = new AbortController();
+  const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), timeoutMs);
   try {
     return await fetch(`${SERVER}${path}`, { signal: ac.signal });
@@ -106,7 +106,7 @@ async function get(path, timeoutMs = 5000) {
 }
 
 async function getAdminRoom(roomId) {
-  const res  = await get("/admin/rooms");
+  const res = await get("/admin/rooms");
   const data = await res.json();
   return data.rooms.find((r) => r.roomId === roomId);
 }
@@ -130,28 +130,34 @@ async function suite(title, fn) {
 async function suiteHttp() {
   section("Health check");
 
-  const res  = await get("/");
+  const res = await get("/");
   const body = await res.json();
-  check(res.status === 200,               "GET /  →  200 OK");
-  check(body.success === true,            "GET /  →  body.success is true");
+  check(res.status === 200, "GET /  →  200 OK");
+  check(body.success === true, "GET /  →  body.success is true");
   check(typeof body.message === "string", "GET /  →  body.message is a string");
 
   section("Admin dashboard");
 
-  const dashRes  = await get("/admin/");
+  const dashRes = await get("/admin/");
   const dashHtml = await dashRes.text();
-  check(dashRes.status === 200,                                                "GET /admin/  →  200 OK");
-  check(dashRes.headers.get("content-type")?.includes("text/html") ?? false,  "GET /admin/  →  content-type: text/html");
-  check(dashHtml.includes("EnsemblePlay Admin"),                               "GET /admin/  →  dashboard markup present");
+  check(dashRes.status === 200, "GET /admin/  →  200 OK");
+  check(
+    dashRes.headers.get("content-type")?.includes("text/html") ?? false,
+    "GET /admin/  →  content-type: text/html",
+  );
+  check(dashHtml.includes("EnsemblePlay Admin"), "GET /admin/  →  dashboard markup present");
 
   section("Admin rooms API — initial state");
 
-  const roomsRes  = await get("/admin/rooms");
+  const roomsRes = await get("/admin/rooms");
   const roomsBody = await roomsRes.json();
-  check(roomsRes.status === 200,                    "GET /admin/rooms  →  200 OK");
-  check(typeof roomsBody.totalRooms === "number",   "GET /admin/rooms  →  totalRooms is a number");
-  check(typeof roomsBody.totalViewers === "number", "GET /admin/rooms  →  totalViewers is a number");
-  check(Array.isArray(roomsBody.rooms),             "GET /admin/rooms  →  rooms is an array");
+  check(roomsRes.status === 200, "GET /admin/rooms  →  200 OK");
+  check(typeof roomsBody.totalRooms === "number", "GET /admin/rooms  →  totalRooms is a number");
+  check(
+    typeof roomsBody.totalViewers === "number",
+    "GET /admin/rooms  →  totalViewers is a number",
+  );
+  check(Array.isArray(roomsBody.rooms), "GET /admin/rooms  →  rooms is an array");
 }
 
 async function suiteRoomLifecycle() {
@@ -166,8 +172,11 @@ async function suiteRoomLifecycle() {
   });
   const roomId = created?.data?.room?._id;
 
-  check(created?.success === true,                       "room-created: success=true");
-  check(typeof roomId === "string" && roomId.length > 0, "room-created: roomId is a non-empty string");
+  check(created?.success === true, "room-created: success=true");
+  check(
+    typeof roomId === "string" && roomId.length > 0,
+    "room-created: roomId is a non-empty string",
+  );
   check(created?.data?.host?.displayName === "TestHost", "room-created: host displayName correct");
 
   section("Join room");
@@ -177,11 +186,17 @@ async function suiteRoomLifecycle() {
   // waitFor guards against server returning an error instead of the success event
   const [join1, join2] = await Promise.all([
     Promise.race([
-      new Promise((r) => { v1.once("room-join-success", r); v1.emit("join-room", { roomId, displayName: "Alice" }); }),
+      new Promise((r) => {
+        v1.once("room-join-success", r);
+        v1.emit("join-room", { roomId, displayName: "Alice" });
+      }),
       new Promise((r) => setTimeout(() => r(null), EVENT_TIMEOUT_MS)),
     ]),
     Promise.race([
-      new Promise((r) => { v2.once("room-join-success", r); v2.emit("join-room", { roomId, displayName: "Bob" }); }),
+      new Promise((r) => {
+        v2.once("room-join-success", r);
+        v2.emit("join-room", { roomId, displayName: "Bob" });
+      }),
       new Promise((r) => setTimeout(() => r(null), EVENT_TIMEOUT_MS)),
     ]),
   ]);
@@ -192,12 +207,18 @@ async function suiteRoomLifecycle() {
   await sleep(SETTLE_MS);
   const room = await getAdminRoom(roomId);
   // host is also stored in the viewers array by the service (host participates as a viewer)
-  check(room !== undefined,                                     "admin: room present");
-  check(room?.host?.displayName === "TestHost",                 "admin: host displayName correct");
-  check(room?.viewers.length === 3,                             "admin: 3 participants (host + Alice + Bob)");
-  check(room?.viewers.some((v) => v.displayName === "Alice"),   "admin: Alice listed");
-  check(room?.viewers.some((v) => v.displayName === "Bob"),     "admin: Bob listed");
-  check(typeof room?.expiresAt === "string",                    "admin: expiresAt is a string");
+  check(room !== undefined, "admin: room present");
+  check(room?.host?.displayName === "TestHost", "admin: host displayName correct");
+  check(room?.viewers.length === 3, "admin: 3 participants (host + Alice + Bob)");
+  check(
+    room?.viewers.some((v) => v.displayName === "Alice"),
+    "admin: Alice listed",
+  );
+  check(
+    room?.viewers.some((v) => v.displayName === "Bob"),
+    "admin: Bob listed",
+  );
+  check(typeof room?.expiresAt === "string", "admin: expiresAt is a string");
 
   return { host, v1, v2, roomId };
 }
@@ -214,12 +235,15 @@ async function suiteChat(host, v1, v2, roomId) {
     Promise.resolve(v1.emit("send-message", { roomId, messageContent: "Hello from Alice!" })),
   ]);
 
-  check(atAlice?.success === true,                                "receive-message: Alice receives own message");
-  check(atBob?.success === true,                                  "receive-message: Bob receives it");
-  check(atHost?.success === true,                                 "receive-message: host receives it");
-  check(atBob?.data?.message?.content === "Hello from Alice!",   "message: content is correct");
-  check(atBob?.data?.message?.viewerDisplayName === "Alice",     "message: sender displayName is correct");
-  check(typeof atBob?.data?.message?.timestamp === "string",     "message: timestamp is a string");
+  check(atAlice?.success === true, "receive-message: Alice receives own message");
+  check(atBob?.success === true, "receive-message: Bob receives it");
+  check(atHost?.success === true, "receive-message: host receives it");
+  check(atBob?.data?.message?.content === "Hello from Alice!", "message: content is correct");
+  check(
+    atBob?.data?.message?.viewerDisplayName === "Alice",
+    "message: sender displayName is correct",
+  );
+  check(typeof atBob?.data?.message?.timestamp === "string", "message: timestamp is a string");
 
   section("Message broadcast — Bob sends");
 
@@ -229,8 +253,14 @@ async function suiteChat(host, v1, v2, roomId) {
     Promise.resolve(v2.emit("send-message", { roomId, messageContent: "Hi everyone!" })),
   ]);
 
-  check(atAlice2?.data?.message?.content === "Hi everyone!", "receive-message: Alice receives Bob's message");
-  check(atHost2?.data?.message?.content === "Hi everyone!",  "receive-message: host receives Bob's message");
+  check(
+    atAlice2?.data?.message?.content === "Hi everyone!",
+    "receive-message: Alice receives Bob's message",
+  );
+  check(
+    atHost2?.data?.message?.content === "Hi everyone!",
+    "receive-message: host receives Bob's message",
+  );
 }
 
 async function suitePlayback(host, v1, roomId) {
@@ -243,7 +273,7 @@ async function suitePlayback(host, v1, roomId) {
   const srcAtViewer = waitFor(v1, "set-video-source");
   host.emit("set-video-source", { roomId, remoteURL });
   const srcRes = await srcAtViewer;
-  check(srcRes?.success === true,              "set-video-source: viewer receives broadcast");
+  check(srcRes?.success === true, "set-video-source: viewer receives broadcast");
   check(srcRes?.data?.remoteURL === remoteURL, "set-video-source: remoteURL matches");
 
   await sleep(SETTLE_MS);
@@ -256,33 +286,33 @@ async function suitePlayback(host, v1, roomId) {
   const playAtViewer = waitFor(v1, "play");
   host.emit("play", { roomId, playbackTime: 0 });
   const playRes = await playAtViewer;
-  check(playRes?.success === true,         "play: viewer receives broadcast");
+  check(playRes?.success === true, "play: viewer receives broadcast");
   check(playRes?.data?.playbackTime === 0, "play: playbackTime is 0");
 
   await sleep(SETTLE_MS);
   room = await getAdminRoom(roomId);
   check(room?.playback.isPlaying === true, "admin: isPlaying=true");
-  check(room?.playback.currentTime === 0,  "admin: currentTime=0");
+  check(room?.playback.currentTime === 0, "admin: currentTime=0");
 
   section("Seek");
 
   const seekAtViewer = waitFor(v1, "seek");
   host.emit("seek", { roomId, playbackTime: 120 });
   const seekRes = await seekAtViewer;
-  check(seekRes?.success === true,           "seek: viewer receives broadcast");
+  check(seekRes?.success === true, "seek: viewer receives broadcast");
   check(seekRes?.data?.playbackTime === 120, "seek: playbackTime is 120");
 
   await sleep(SETTLE_MS);
   room = await getAdminRoom(roomId);
   check(room?.playback.currentTime === 120, "admin: currentTime=120");
-  check(room?.playback.isPlaying === true,  "admin: still playing after seek");
+  check(room?.playback.isPlaying === true, "admin: still playing after seek");
 
   section("Pause");
 
   const pauseAtViewer = waitFor(v1, "pause");
   host.emit("pause", { roomId, playbackTime: 120 });
   const pauseRes = await pauseAtViewer;
-  check(pauseRes?.success === true,           "pause: viewer receives broadcast");
+  check(pauseRes?.success === true, "pause: viewer receives broadcast");
   check(pauseRes?.data?.playbackTime === 120, "pause: playbackTime is 120");
 
   await sleep(SETTLE_MS);
@@ -294,12 +324,15 @@ async function suitePlayback(host, v1, roomId) {
 
   // get-playback-info responds only to the requesting socket
   const pbRes = await Promise.race([
-    new Promise((r) => { v1.once("get-playback-info", r); v1.emit("get-playback-info", { roomId }); }),
+    new Promise((r) => {
+      v1.once("get-playback-info", r);
+      v1.emit("get-playback-info", { roomId });
+    }),
     new Promise((r) => setTimeout(() => r(null), EVENT_TIMEOUT_MS)),
   ]);
-  check(pbRes?.success === true,                        "get-playback-info: succeeds");
-  check(pbRes?.data?.playback?.isPlaying === false,     "get-playback-info: isPlaying matches");
-  check(pbRes?.data?.playback?.currentTime === 120,     "get-playback-info: currentTime matches");
+  check(pbRes?.success === true, "get-playback-info: succeeds");
+  check(pbRes?.data?.playback?.isPlaying === false, "get-playback-info: isPlaying matches");
+  check(pbRes?.data?.playback?.currentTime === 120, "get-playback-info: currentTime matches");
   check(pbRes?.data?.playback?.remoteURL === remoteURL, "get-playback-info: remoteURL matches");
 }
 
@@ -313,7 +346,10 @@ async function suiteReadyState(v1, v2, roomId) {
 
   let room = await getAdminRoom(roomId);
   const joinedViewers = room?.viewers.filter((v) => v.displayName !== "TestHost");
-  check(joinedViewers?.every((v) => v.isReady), "admin: Alice and Bob both ready");
+  check(
+    joinedViewers?.every((v) => v.isReady),
+    "admin: Alice and Bob both ready",
+  );
 
   section("Mark unready");
 
@@ -322,9 +358,9 @@ async function suiteReadyState(v1, v2, roomId) {
 
   room = await getAdminRoom(roomId);
   const alice = room?.viewers.find((v) => v.displayName === "Alice");
-  const bob   = room?.viewers.find((v) => v.displayName === "Bob");
+  const bob = room?.viewers.find((v) => v.displayName === "Bob");
   check(alice?.isReady === false, "admin: Alice reverted to not-ready");
-  check(bob?.isReady === true,    "admin: Bob remains ready");
+  check(bob?.isReady === true, "admin: Bob remains ready");
 }
 
 async function suiteLeaveRoom(host, v2, roomId) {
@@ -335,13 +371,13 @@ async function suiteLeaveRoom(host, v2, roomId) {
   v2.emit("leave-room", { roomId });
   const leftRes = await leftAtHost;
 
-  check(leftRes?.success === true,                              "viewer-left: host receives broadcast");
-  check(leftRes?.data?.viewerSocketId === v2.id,               "viewer-left: viewerSocketId matches");
+  check(leftRes?.success === true, "viewer-left: host receives broadcast");
+  check(leftRes?.data?.viewerSocketId === v2.id, "viewer-left: viewerSocketId matches");
 
   await sleep(SETTLE_MS);
   const room = await getAdminRoom(roomId);
-  check(room?.viewers.length === 2,                             "admin: 2 participants remain (host + Alice)");
-  check(!room?.viewers.find((v) => v.displayName === "Bob"),    "admin: Bob no longer in room");
+  check(room?.viewers.length === 2, "admin: 2 participants remain (host + Alice)");
+  check(!room?.viewers.find((v) => v.displayName === "Bob"), "admin: Bob no longer in room");
   check(!!room?.viewers.find((v) => v.displayName === "Alice"), "admin: Alice still in room");
 }
 
@@ -350,7 +386,10 @@ async function suiteErrorCases(v1, roomId) {
 
   // destroyRoom passes socket.id to the service which checks against host
   const errDestroy = await Promise.race([
-    new Promise((r) => { v1.once("error", r); v1.emit("destroy-room", { roomId }); }),
+    new Promise((r) => {
+      v1.once("error", r);
+      v1.emit("destroy-room", { roomId });
+    }),
     new Promise((r) => setTimeout(() => r(null), EVENT_TIMEOUT_MS)),
   ]);
   check(errDestroy?.success === false, "viewer destroy-room → error");
@@ -360,7 +399,10 @@ async function suiteErrorCases(v1, roomId) {
   const outsider = await connect("outsider");
 
   const joinFailed = await Promise.race([
-    new Promise((r) => { outsider.once("room-join-failed", r); outsider.emit("join-room", { roomId: "DOESNOTEXIST", displayName: "Ghost" }); }),
+    new Promise((r) => {
+      outsider.once("room-join-failed", r);
+      outsider.emit("join-room", { roomId: "DOESNOTEXIST", displayName: "Ghost" });
+    }),
     new Promise((r) => setTimeout(() => r(null), EVENT_TIMEOUT_MS)),
   ]);
   check(joinFailed?.success === false, "join non-existent room → room-join-failed");
@@ -368,22 +410,28 @@ async function suiteErrorCases(v1, roomId) {
   section("Malformed payloads");
 
   const errMissingName = await Promise.race([
-    new Promise((r) => { outsider.once("error", r); outsider.emit("create-room", {}); }),
+    new Promise((r) => {
+      outsider.once("error", r);
+      outsider.emit("create-room", {});
+    }),
     new Promise((r) => setTimeout(() => r(null), EVENT_TIMEOUT_MS)),
   ]);
   check(errMissingName?.success === false, "create-room missing displayName → error");
 
   const errMissingRoomId = await Promise.race([
-    new Promise((r) => { outsider.once("error", r); outsider.emit("leave-room", {}); }),
+    new Promise((r) => {
+      outsider.once("error", r);
+      outsider.emit("leave-room", {});
+    }),
     new Promise((r) => setTimeout(() => r(null), EVENT_TIMEOUT_MS)),
   ]);
   check(errMissingRoomId?.success === false, "leave-room missing roomId → error");
 
   section("Admin API — state reflects active rooms");
 
-  const roomsRes  = await get("/admin/rooms");
+  const roomsRes = await get("/admin/rooms");
   const roomsBody = await roomsRes.json();
-  check(roomsBody.totalRooms >= 1,   "admin/rooms: at least 1 active room");
+  check(roomsBody.totalRooms >= 1, "admin/rooms: at least 1 active room");
   check(roomsBody.totalViewers >= 1, "admin/rooms: at least 1 active viewer");
 }
 
@@ -395,7 +443,7 @@ async function suiteDestroyRoom(host, v1, roomId) {
   host.emit("destroy-room", { roomId });
   const destroyRes = await destroyedAtViewer;
 
-  check(destroyRes?.success === true,        "room-destroyed: viewer receives broadcast");
+  check(destroyRes?.success === true, "room-destroyed: viewer receives broadcast");
   check(destroyRes?.data?.roomId === roomId, "room-destroyed: roomId matches");
 
   await sleep(SETTLE_MS);
@@ -433,7 +481,10 @@ async function suiteDisconnectCleanup() {
 
   const v3 = await connect("viewer3");
   await Promise.race([
-    new Promise((r) => { v3.once("room-join-success", r); v3.emit("join-room", { roomId: roomId3, displayName: "TempViewer" }); }),
+    new Promise((r) => {
+      v3.once("room-join-success", r);
+      v3.emit("join-room", { roomId: roomId3, displayName: "TempViewer" });
+    }),
     new Promise((r) => setTimeout(() => r(null), EVENT_TIMEOUT_MS)),
   ]);
 
@@ -441,9 +492,15 @@ async function suiteDisconnectCleanup() {
   await sleep(600);
   const room3 = await getAdminRoom(roomId3);
   // host (PersistHost) is still in the viewers array — only TempViewer should be gone
-  check(room3 !== undefined,                                                       "room persists after viewer disconnects");
-  check(!room3?.viewers.some((v) => v.displayName === "TempViewer"),               "disconnected viewer removed from room");
-  check(room3?.viewers.some((v) => v.displayName === "PersistHost"),               "host still present in room after viewer disconnect");
+  check(room3 !== undefined, "room persists after viewer disconnects");
+  check(
+    !room3?.viewers.some((v) => v.displayName === "TempViewer"),
+    "disconnected viewer removed from room",
+  );
+  check(
+    room3?.viewers.some((v) => v.displayName === "PersistHost"),
+    "host still present in room after viewer disconnect",
+  );
 
   host3.emit("destroy-room", { roomId: roomId3 });
   await sleep(SETTLE_MS);
@@ -465,17 +522,19 @@ async function main() {
   let roomCtx;
 
   try {
-    await suite("HTTP Endpoints",     suiteHttp);
-    await suite("Room Lifecycle",     async () => { roomCtx = await suiteRoomLifecycle(); });
+    await suite("HTTP Endpoints", suiteHttp);
+    await suite("Room Lifecycle", async () => {
+      roomCtx = await suiteRoomLifecycle();
+    });
 
     if (roomCtx) {
       const { host, v1, v2, roomId } = roomCtx;
-      await suite("Chat",             () => suiteChat(host, v1, v2, roomId));
-      await suite("Playback",         () => suitePlayback(host, v1, roomId));
-      await suite("Ready State",      () => suiteReadyState(v1, v2, roomId));
-      await suite("Leave Room",       () => suiteLeaveRoom(host, v2, roomId));
-      await suite("Error Cases",      () => suiteErrorCases(v1, roomId));
-      await suite("Destroy Room",     () => suiteDestroyRoom(host, v1, roomId));
+      await suite("Chat", () => suiteChat(host, v1, v2, roomId));
+      await suite("Playback", () => suitePlayback(host, v1, roomId));
+      await suite("Ready State", () => suiteReadyState(v1, v2, roomId));
+      await suite("Leave Room", () => suiteLeaveRoom(host, v2, roomId));
+      await suite("Error Cases", () => suiteErrorCases(v1, roomId));
+      await suite("Destroy Room", () => suiteDestroyRoom(host, v1, roomId));
     } else {
       console.log(`\n${c.fail}Room Lifecycle failed — skipping dependent suites.${c.reset}`);
     }
@@ -487,7 +546,7 @@ async function main() {
     }
   }
 
-  const total       = totalPassed + totalFailed;
+  const total = totalPassed + totalFailed;
   const totalSuites = suitesPassed + suitesFailed;
   console.log(`\n${"─".repeat(48)}`);
   console.log(`Suites  ${suitesPassed}/${totalSuites} passed`);
