@@ -60,6 +60,7 @@ class RoomController {
       );
 
       if (result.alreadyJoined) {
+        socket.emit(EVENTS.ROOM_JOIN_SUCCESS, successResponse({ room: result.room }));
         return;
       }
 
