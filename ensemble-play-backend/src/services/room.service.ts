@@ -16,7 +16,7 @@ type ViewerSummary = {
 type DepartureResult =
   | { type: "viewerLeft"; roomId: string; viewerSocketId: string }
   | { type: "roomDestroyed"; roomId: string }
-  | { type: "hostTransferred"; roomId: string; newHost: { socketId: string; displayName: string } };
+  | { type: "hostChanged"; roomId: string; newHost: { socketId: string; displayName: string } };
 
 type DisconnectResult = { type: "none" } | DepartureResult;
 
@@ -171,7 +171,7 @@ class RoomService {
     room.removeViewer(socketId);
     this.sessions.delete(socketId);
     return {
-      type: "hostTransferred",
+      type: "hostChanged",
       roomId,
       newHost: { socketId: newHost.getSocketId(), displayName: newHost.getDisplayName() },
     };

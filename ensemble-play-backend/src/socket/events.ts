@@ -17,7 +17,7 @@ export const EVENTS = {
   VIEWER_UNREADY: "viewer-unready",
   KICK_VIEWER: "kick-viewer",
   VIEWER_KICKED: "viewer-kicked",
-  HOST_TRANSFERRED: "host-transferred",
+  HOST_CHANGED: "host-changed",
 
   SEND_MESSAGE: "send-message",
   RECEIVE_MESSAGE: "receive-message",

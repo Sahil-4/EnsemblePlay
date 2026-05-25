@@ -103,8 +103,15 @@ class RoomController {
         return;
       }
 
-      if (result.type === "hostTransferred") {
-        io.to(result.roomId).emit(EVENTS.HOST_TRANSFERRED, successResponse(result));
+      if (result.type === "hostChanged") {
+        io.to(result.roomId).emit(
+          EVENTS.VIEWER_LEFT,
+          successResponse({ viewerSocketId: socket.id }),
+        );
+        io.to(result.roomId).emit(
+          EVENTS.HOST_CHANGED,
+          successResponse({ newHost: result.newHost }),
+        );
         return;
       }
 
@@ -179,8 +186,9 @@ class RoomController {
         return;
       }
 
-      if (result.type === "hostTransferred") {
-        io.to(result.roomId).emit(EVENTS.HOST_TRANSFERRED, successResponse(result));
+      if (result.type === "hostChanged") {
+        io.to(result.roomId).emit(EVENTS.VIEWER_LEFT, successResponse({ viewerSocketId: socket.id }));
+        io.to(result.roomId).emit(EVENTS.HOST_CHANGED, successResponse({ newHost: result.newHost }));
         return;
       }
 

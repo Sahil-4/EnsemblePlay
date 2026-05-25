@@ -173,11 +173,11 @@ describe("RoomService", () => {
       expect(rooms.get(room.getRoomId())).toBeUndefined();
     });
 
-    it("returns hostTransferred and promotes next viewer when host leaves with others present", () => {
+    it("returns hostChanged and promotes next viewer when host leaves with others present", () => {
       const { room } = service.createRoom("host-socket", "Alice");
       service.joinRoom("viewer-socket", "Bob", room.getRoomId());
       const result = service.leaveRoom("host-socket", room.getRoomId());
-      expect(result.type).toBe("hostTransferred");
+      expect(result.type).toBe("hostChanged");
       expect(room.getHost().getSocketId()).toBe("viewer-socket");
       expect(rooms.get(room.getRoomId())).toBeDefined();
       expect(sessions.getRoomId("host-socket")).toBeUndefined();
@@ -224,7 +224,7 @@ describe("RoomService", () => {
       const { room } = service.createRoom("host-socket", "Alice");
       service.joinRoom("viewer-socket", "Bob", room.getRoomId());
       const result = service.handleDisconnect("host-socket");
-      expect(result.type).toBe("hostTransferred");
+      expect(result.type).toBe("hostChanged");
       expect(rooms.get(room.getRoomId())).toBeDefined();
       expect(sessions.getRoomId("viewer-socket")).toBeDefined();
       expect(sessions.getRoomId("host-socket")).toBeUndefined();

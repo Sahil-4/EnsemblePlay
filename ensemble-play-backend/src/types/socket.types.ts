@@ -52,8 +52,8 @@ export interface ServerToClientEvents {
   [EVENTS.VIEWER_READY]: (res: SocketResponse<{ viewerSocketId: string }>) => void;
   [EVENTS.VIEWER_UNREADY]: (res: SocketResponse<{ viewerSocketId: string }>) => void;
   [EVENTS.VIEWER_KICKED]: (res: SocketResponse<{ roomId: string; viewerSocketId: string }>) => void;
-  [EVENTS.HOST_TRANSFERRED]: (
-    res: SocketResponse<{ roomId: string; newHost: { socketId: string; displayName: string } }>,
+  [EVENTS.HOST_CHANGED]: (
+    res: SocketResponse<{ newHost: { socketId: string; displayName: string } }>,
   ) => void;
   [EVENTS.RECEIVE_MESSAGE]: (res: SocketResponse<{ message: Message }>) => void;
   [EVENTS.SET_VIDEO_SOURCE]: (
