@@ -7,17 +7,17 @@ import { EVENTS } from "./events.js";
 import { registerChatHandlers } from "./handlers/chat.handler.js";
 import { registerPlaybackHandlers } from "./handlers/playback.handler.js";
 import { registerRoomHandlers } from "./handlers/room.handler.js";
+import logger from "../utils/logger.js";
 
-let io: IOServerT | null = null;
-
-const initiateSocketIO = (httpServer: HttpServer): void => {
+const initiateSocketIO = (httpServer: HttpServer): IOServerT => {
   const ioServer: IOServerT = new Server(httpServer, {
     pingTimeout: 60000,
     cors: { origin: config.corsOrigins, credentials: true },
   });
-  io = ioServer;
 
   ioServer.on(EVENTS.CONNECTION, (socket: SocketServerT) => {
+    logger.info("socket connected", { socketId: socket.id });
+
     socket.emit(
       EVENTS.CONNECTED,
       successResponse({ message: "connected to the Socket.IO server" }),
@@ -27,11 +27,8 @@ const initiateSocketIO = (httpServer: HttpServer): void => {
     registerPlaybackHandlers(socket, ioServer);
     registerChatHandlers(socket);
   });
+
+  return ioServer;
 };
 
-const getIOInstance = (): IOServerT => {
-  if (!io) throw new Error("Socket.IO not initialized");
-  return io;
-};
-
-export { initiateSocketIO, getIOInstance };
+export { initiateSocketIO };

@@ -1,10 +1,10 @@
 class Viewer {
   socketId: string;
-  joinedAt: string;
+  joinedAt: number;
   isReady: boolean;
   displayName: string;
 
-  constructor(socketId: string, joinedAt: string, displayName: string) {
+  constructor(socketId: string, joinedAt: number, displayName: string) {
     this.socketId = socketId;
     this.joinedAt = joinedAt;
     this.displayName = displayName;

@@ -69,10 +69,15 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const validateString = (
   value: unknown,
   field: string,
+  minLength: number = 1,
   maxLength?: number,
 ): ValidationResult<string> => {
   if (typeof value !== "string") {
     return { success: false, error: `${field} must be a string` };
+  }
+
+  if (value.length < minLength) {
+    return { success: false, error: `${field} must be at least ${minLength} character(s)` };
   }
 
   if (maxLength !== undefined && value.length > maxLength) {
@@ -82,9 +87,13 @@ const validateString = (
   return { success: true, data: value };
 };
 
-const validateNumber = (value: unknown, field: string): ValidationResult<number> => {
+const validateNonNegativeNumber = (value: unknown, field: string): ValidationResult<number> => {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return { success: false, error: `${field} must be a finite number` };
+  }
+
+  if (value < 0) {
+    return { success: false, error: `${field} must be non-negative` };
   }
 
   return { success: true, data: value };
@@ -117,6 +126,7 @@ export const validateCreateRoomDTO = (payload: unknown): ValidationResult<Create
   const displayName = validateString(
     record.data.displayName,
     "displayName",
+    1,
     config.maxDisplayNameLen,
   );
   if (!displayName.success) return displayName;
@@ -124,7 +134,7 @@ export const validateCreateRoomDTO = (payload: unknown): ValidationResult<Create
   const data: CreateRoomDTO = { displayName: displayName.data };
 
   if (record.data.password !== undefined) {
-    const password = validateString(record.data.password, "password", config.maxPasswordLen);
+    const password = validateString(record.data.password, "password", 1, config.maxPasswordLen);
     if (!password.success) return password;
     data.password = password.data;
   }
@@ -139,20 +149,20 @@ export const validateJoinRoomDTO = (payload: unknown): ValidationResult<JoinRoom
   const room = validateRoomIdPayload<DestroyRoomDTO>(payload);
   if (!room.success) return room;
 
-  const record = validateRecord(payload);
-  if (!record.success) return record;
+  const record = payload as Record<string, unknown>;
 
   const displayName = validateString(
-    record.data.displayName,
+    record.displayName,
     "displayName",
+    1,
     config.maxDisplayNameLen,
   );
   if (!displayName.success) return displayName;
 
   const data: JoinRoomDTO = { roomId: room.data.roomId, displayName: displayName.data };
 
-  if (record.data.password !== undefined) {
-    const password = validateString(record.data.password, "password", config.maxPasswordLen);
+  if (record.password !== undefined) {
+    const password = validateString(record.password, "password", 1, config.maxPasswordLen);
     if (!password.success) return password;
     data.password = password.data;
   }
@@ -164,10 +174,9 @@ export const validateKickViewerDTO = (payload: unknown): ValidationResult<KickVi
   const room = validateRoomIdPayload<DestroyRoomDTO>(payload);
   if (!room.success) return room;
 
-  const record = validateRecord(payload);
-  if (!record.success) return record;
+  const record = payload as Record<string, unknown>;
 
-  const targetSocketId = validateString(record.data.targetSocketId, "targetSocketId");
+  const targetSocketId = validateString(record.targetSocketId, "targetSocketId");
   if (!targetSocketId.success) return targetSocketId;
 
   return { success: true, data: { roomId: room.data.roomId, targetSocketId: targetSocketId.data } };
@@ -186,12 +195,12 @@ export const validateSendMessageDTO = (payload: unknown): ValidationResult<SendM
   const room = validateRoomIdPayload<DestroyRoomDTO>(payload);
   if (!room.success) return room;
 
-  const record = validateRecord(payload);
-  if (!record.success) return record;
+  const record = payload as Record<string, unknown>;
 
   const messageContent = validateString(
-    record.data.messageContent,
+    record.messageContent,
     "messageContent",
+    1,
     config.maxMessageLen,
   );
   if (!messageContent.success) return messageContent;
@@ -205,10 +214,9 @@ export const validateSetVideoSourceDTO = (
   const room = validateRoomIdPayload<DestroyRoomDTO>(payload);
   if (!room.success) return room;
 
-  const record = validateRecord(payload);
-  if (!record.success) return record;
+  const record = payload as Record<string, unknown>;
 
-  const remoteURL = validateString(record.data.remoteURL, "remoteURL", config.maxRemoteUrlLen);
+  const remoteURL = validateString(record.remoteURL, "remoteURL", 1, config.maxRemoteUrlLen);
   if (!remoteURL.success) return remoteURL;
 
   return { success: true, data: { roomId: room.data.roomId, remoteURL: remoteURL.data } };
@@ -224,10 +232,9 @@ const validatePlaybackTimePayload = <T extends { roomId: string; playbackTime: n
   const room = validateRoomIdPayload<DestroyRoomDTO>(payload);
   if (!room.success) return room;
 
-  const record = validateRecord(payload);
-  if (!record.success) return record;
+  const record = payload as Record<string, unknown>;
 
-  const playbackTime = validateNumber(record.data.playbackTime, "playbackTime");
+  const playbackTime = validateNonNegativeNumber(record.playbackTime, "playbackTime");
   if (!playbackTime.success) return playbackTime;
 
   return {

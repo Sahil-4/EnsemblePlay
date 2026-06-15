@@ -11,65 +11,83 @@ import { playbackService } from "../services/playback.service.js";
 import { EVENTS } from "../socket/events.js";
 import type { IOServerT, SocketServerT } from "../types/socket.types.js";
 import { emitControllerError, emitValidationError } from "./socket-controller.utils.js";
+import logger from "../utils/logger.js";
 
 class PlaybackController {
   constructor(private readonly service: PlaybackService) {}
 
-  setVideoSource(socket: SocketServerT, io: IOServerT, payload: unknown): void {
+  setVideoSource(socket: SocketServerT, io: IOServerT, payload: unknown, ack?: (res: unknown) => void): void {
     const validation = validateSetVideoSourceDTO(payload);
     if (!emitValidationError(socket, validation)) return;
 
     try {
       const result = this.service.setVideoSource(validation.data.roomId, validation.data.remoteURL);
-      io.to(validation.data.roomId).emit(EVENTS.SET_VIDEO_SOURCE, successResponse(result));
+      const response = successResponse(result);
+      io.to(validation.data.roomId).emit(EVENTS.SET_VIDEO_SOURCE, response);
+      if (typeof ack === "function") ack(response);
+      logger.info("video source set", { roomId: validation.data.roomId, socketId: socket.id, remoteURL: validation.data.remoteURL });
     } catch (error) {
       emitControllerError(socket, error);
     }
   }
 
-  getPlaybackInfo(socket: SocketServerT, payload: unknown): void {
+  getPlaybackInfo(socket: SocketServerT, payload: unknown, ack?: (res: unknown) => void): void {
     const validation = validateGetPlaybackInfoDTO(payload);
     if (!emitValidationError(socket, validation)) return;
 
     try {
       const result = this.service.getPlaybackInfo(validation.data.roomId);
-      socket.emit(EVENTS.GET_PLAYBACK_INFO, successResponse(result));
+      const response = successResponse(result);
+      if (typeof ack === "function") {
+        ack(response);
+      } else {
+        socket.emit(EVENTS.GET_PLAYBACK_INFO, response);
+      }
     } catch (error) {
       emitControllerError(socket, error);
     }
   }
 
-  play(socket: SocketServerT, io: IOServerT, payload: unknown): void {
+  play(socket: SocketServerT, io: IOServerT, payload: unknown, ack?: (res: unknown) => void): void {
     const validation = validatePlayDTO(payload);
     if (!emitValidationError(socket, validation)) return;
 
     try {
       const result = this.service.play(validation.data.roomId, validation.data.playbackTime);
-      io.to(validation.data.roomId).emit(EVENTS.PLAY, successResponse(result));
+      const response = successResponse(result);
+      io.to(validation.data.roomId).emit(EVENTS.PLAY, response);
+      if (typeof ack === "function") ack(response);
+      logger.debug("play", { roomId: validation.data.roomId, socketId: socket.id, playbackTime: validation.data.playbackTime });
     } catch (error) {
       emitControllerError(socket, error);
     }
   }
 
-  pause(socket: SocketServerT, io: IOServerT, payload: unknown): void {
+  pause(socket: SocketServerT, io: IOServerT, payload: unknown, ack?: (res: unknown) => void): void {
     const validation = validatePauseDTO(payload);
     if (!emitValidationError(socket, validation)) return;
 
     try {
       const result = this.service.pause(validation.data.roomId, validation.data.playbackTime);
-      io.to(validation.data.roomId).emit(EVENTS.PAUSE, successResponse(result));
+      const response = successResponse(result);
+      io.to(validation.data.roomId).emit(EVENTS.PAUSE, response);
+      if (typeof ack === "function") ack(response);
+      logger.debug("pause", { roomId: validation.data.roomId, socketId: socket.id, playbackTime: validation.data.playbackTime });
     } catch (error) {
       emitControllerError(socket, error);
     }
   }
 
-  seek(socket: SocketServerT, io: IOServerT, payload: unknown): void {
+  seek(socket: SocketServerT, io: IOServerT, payload: unknown, ack?: (res: unknown) => void): void {
     const validation = validateSeekDTO(payload);
     if (!emitValidationError(socket, validation)) return;
 
     try {
       const result = this.service.seek(validation.data.roomId, validation.data.playbackTime);
-      io.to(validation.data.roomId).emit(EVENTS.SEEK, successResponse(result));
+      const response = successResponse(result);
+      io.to(validation.data.roomId).emit(EVENTS.SEEK, response);
+      if (typeof ack === "function") ack(response);
+      logger.debug("seek", { roomId: validation.data.roomId, socketId: socket.id, playbackTime: validation.data.playbackTime });
     } catch (error) {
       emitControllerError(socket, error);
     }

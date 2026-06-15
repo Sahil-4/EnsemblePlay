@@ -1,8 +1,8 @@
 import { Router } from "express";
 import type { Request, Response, NextFunction } from "express";
-import type Room from "../models/Room.js";
-import { roomRepository } from "../repositories/room.repository.js";
+import { adminService } from "../services/admin.service.js";
 import { config } from "../config.js";
+import logger from "../utils/logger.js";
 
 const adminRouter = Router();
 
@@ -31,32 +31,10 @@ adminRouter.use((_: Request, res: Response, next: NextFunction) => {
   next();
 });
 
-const toRoomSummary = (room: Room) => ({
-  roomId: room.getRoomId(),
-  expiresAt: room.getExpiresAt(),
-  host: {
-    socketId: room.getHost().getSocketId(),
-    displayName: room.getHost().getDisplayName(),
-    joinedAt: room.getHost().getJoinedAt(),
-  },
-  viewers: room.getViewersList().map((v) => ({
-    socketId: v.getSocketId(),
-    displayName: v.getDisplayName(),
-    joinedAt: v.getJoinedAt(),
-    isReady: v.getIsReady(),
-  })),
-  playback: {
-    remoteURL: room.getPlaybackInfo().getRemoteURL(),
-    isPlaying: room.getPlaybackInfo().getIsPlaying(),
-    currentTime: room.getPlaybackInfo().getCurrentTime(),
-    lastSynced: room.getPlaybackInfo().getLastSynced(),
-  },
-});
-
 adminRouter.get("/rooms", (_: Request, res: Response) => {
-  const rooms = roomRepository.getAll().map(toRoomSummary);
-  const totalViewers = rooms.reduce((sum, r) => sum + r.viewers.length, 0);
-  res.json({ totalRooms: rooms.length, totalViewers, rooms });
+  const summary = adminService.getRoomsSummary();
+  logger.debug("admin rooms fetched", { totalRooms: summary.totalRooms });
+  res.json(summary);
 });
 
 adminRouter.get("/", (_: Request, res: Response) => {
@@ -273,6 +251,7 @@ function adminHTML(): string {
             <div class="room-meta">
               \${playbackBadge(room.playback)}
               <span>Expires \${new Date(room.expiresAt).toLocaleTimeString()}</span>
+              \${room.hasPassword ? '<span>🔒 Password</span>' : ''}
             </div>
           </div>
           <div class="room-body">

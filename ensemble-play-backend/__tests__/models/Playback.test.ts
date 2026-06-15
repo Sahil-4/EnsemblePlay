@@ -7,7 +7,7 @@ describe("Playback", () => {
     playback = new Playback();
   });
 
-  it("initialises with default values", () => {
+  it("initializes with default values", () => {
     expect(playback.remoteURL).toBeNull();
     expect(playback.isPlaying).toBe(false);
     expect(playback.currentTime).toBe(0);
@@ -55,18 +55,18 @@ describe("Playback", () => {
 
   describe("setLastSynced", () => {
     it("updates lastSynced", () => {
-      const ts = "Mon, 01 Jan 2024 00:00:00 GMT";
+      const ts = 1704067200000;
       playback.setLastSynced(ts);
       expect(playback.getLastSynced()).toBe(ts);
     });
 
     it("returns this for chaining", () => {
-      expect(playback.setLastSynced("ts")).toBe(playback);
+      expect(playback.setLastSynced(1704067200000)).toBe(playback);
     });
   });
 
   it("supports full chained setter call", () => {
-    const ts = "Mon, 01 Jan 2024 00:00:00 GMT";
+    const ts = 1704067200000;
     playback
       .setRemoteURL("https://example.com/video.mp4")
       .setIsPlaying(true)

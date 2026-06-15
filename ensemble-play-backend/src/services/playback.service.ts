@@ -36,7 +36,7 @@ class PlaybackService {
     room
       .setPlaybackIsPlaying(true)
       .setPlaybackCurrentTime(playbackTime)
-      .setPlaybackLastSynced(new Date(serverTime).toUTCString());
+      .setPlaybackLastSynced(serverTime);
 
     return { playbackTime, serverTime };
   }
@@ -51,7 +51,7 @@ class PlaybackService {
     room
       .setPlaybackIsPlaying(false)
       .setPlaybackCurrentTime(playbackTime)
-      .setPlaybackLastSynced(new Date(serverTime).toUTCString());
+      .setPlaybackLastSynced(serverTime);
 
     return { playbackTime, serverTime };
   }
@@ -63,9 +63,7 @@ class PlaybackService {
     }
 
     const serverTime = Date.now();
-    room
-      .setPlaybackCurrentTime(playbackTime)
-      .setPlaybackLastSynced(new Date(serverTime).toUTCString());
+    room.setPlaybackCurrentTime(playbackTime).setPlaybackLastSynced(serverTime);
 
     return { playbackTime, serverTime };
   }

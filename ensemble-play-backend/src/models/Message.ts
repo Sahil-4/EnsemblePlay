@@ -1,19 +1,27 @@
+import { randomUUID } from "crypto";
+
 class Message {
-  timestamp: string;
+  id: string;
+  timestamp: number;
   viewerSocketId: string;
   viewerDisplayName: string;
   content: string;
 
   constructor(
-    timestamp: string,
+    timestamp: number,
     viewerSocketId: string,
     viewerDisplayName: string,
     content: string,
   ) {
+    this.id = randomUUID();
     this.timestamp = timestamp;
     this.viewerSocketId = viewerSocketId;
     this.viewerDisplayName = viewerDisplayName;
     this.content = content;
+  }
+
+  getId() {
+    return this.id;
   }
 
   getContent() {

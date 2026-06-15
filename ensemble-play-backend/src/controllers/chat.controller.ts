@@ -5,11 +5,12 @@ import { messageService } from "../services/message.service.js";
 import { EVENTS } from "../socket/events.js";
 import type { SocketServerT } from "../types/socket.types.js";
 import { emitControllerError, emitValidationError } from "./socket-controller.utils.js";
+import logger from "../utils/logger.js";
 
 class ChatController {
   constructor(private readonly service: MessageService) {}
 
-  sendMessage(socket: SocketServerT, payload: unknown): void {
+  sendMessage(socket: SocketServerT, payload: unknown, ack?: (res: unknown) => void): void {
     const validation = validateSendMessageDTO(payload);
     if (!emitValidationError(socket, validation)) return;
 
@@ -20,8 +21,14 @@ class ChatController {
         validation.data.messageContent,
       );
 
-      socket.to(validation.data.roomId).emit(EVENTS.RECEIVE_MESSAGE, successResponse(result));
-      socket.emit(EVENTS.RECEIVE_MESSAGE, successResponse(result));
+      const response = successResponse(result);
+      socket.to(validation.data.roomId).emit(EVENTS.RECEIVE_MESSAGE, response);
+      if (typeof ack === "function") {
+        ack(response);
+      } else {
+        socket.emit(EVENTS.RECEIVE_MESSAGE, response);
+      }
+      logger.debug("message sent", { roomId: validation.data.roomId, socketId: socket.id });
     } catch (error) {
       emitControllerError(socket, error);
     }

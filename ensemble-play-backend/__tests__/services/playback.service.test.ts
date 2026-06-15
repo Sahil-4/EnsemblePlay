@@ -22,7 +22,7 @@ describe("PlaybackService", () => {
     };
     service = new PlaybackService(roomRepo);
 
-    const host = new Viewer("host-socket", new Date().toUTCString(), "Alice");
+    const host = new Viewer("host-socket", Date.now(), "Alice");
     room = new Room(host);
     roomRepo.save(room);
   });

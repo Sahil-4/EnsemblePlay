@@ -23,19 +23,19 @@ import type { EVENTS } from "../socket/events.js";
 
 // Events client to server
 export interface ClientToServerEvents {
-  [EVENTS.CREATE_ROOM]: (args: CreateRoomDTO) => void;
-  [EVENTS.DESTROY_ROOM]: (args: DestroyRoomDTO) => void;
-  [EVENTS.JOIN_ROOM]: (args: JoinRoomDTO) => void;
-  [EVENTS.LEAVE_ROOM]: (args: LeaveRoomDTO) => void;
-  [EVENTS.VIEWER_READY]: (args: ViewerReadyDTO) => void;
-  [EVENTS.VIEWER_UNREADY]: (args: ViewerUnreadyDTO) => void;
-  [EVENTS.KICK_VIEWER]: (args: KickViewerDTO) => void;
-  [EVENTS.SEND_MESSAGE]: (args: SendMessageDTO) => void;
-  [EVENTS.SET_VIDEO_SOURCE]: (args: SetVideoSourceDTO) => void;
-  [EVENTS.GET_PLAYBACK_INFO]: (args: GetPlaybackInfoDTO) => void;
-  [EVENTS.PLAY]: (args: PlayDTO) => void;
-  [EVENTS.PAUSE]: (args: PauseDTO) => void;
-  [EVENTS.SEEK]: (args: SeekDTO) => void;
+  [EVENTS.CREATE_ROOM]: (args: CreateRoomDTO, ack?: (res: unknown) => void) => void;
+  [EVENTS.DESTROY_ROOM]: (args: DestroyRoomDTO, ack?: (res: unknown) => void) => void;
+  [EVENTS.JOIN_ROOM]: (args: JoinRoomDTO, ack?: (res: unknown) => void) => void;
+  [EVENTS.LEAVE_ROOM]: (args: LeaveRoomDTO, ack?: (res: unknown) => void) => void;
+  [EVENTS.VIEWER_READY]: (args: ViewerReadyDTO, ack?: (res: unknown) => void) => void;
+  [EVENTS.VIEWER_UNREADY]: (args: ViewerUnreadyDTO, ack?: (res: unknown) => void) => void;
+  [EVENTS.KICK_VIEWER]: (args: KickViewerDTO, ack?: (res: unknown) => void) => void;
+  [EVENTS.SEND_MESSAGE]: (args: SendMessageDTO, ack?: (res: unknown) => void) => void;
+  [EVENTS.SET_VIDEO_SOURCE]: (args: SetVideoSourceDTO, ack?: (res: unknown) => void) => void;
+  [EVENTS.GET_PLAYBACK_INFO]: (args: GetPlaybackInfoDTO, ack?: (res: unknown) => void) => void;
+  [EVENTS.PLAY]: (args: PlayDTO, ack?: (res: unknown) => void) => void;
+  [EVENTS.PAUSE]: (args: PauseDTO, ack?: (res: unknown) => void) => void;
+  [EVENTS.SEEK]: (args: SeekDTO, ack?: (res: unknown) => void) => void;
 }
 
 // Events server to client
@@ -46,7 +46,7 @@ export interface ServerToClientEvents {
   [EVENTS.ROOM_JOIN_SUCCESS]: (res: SocketResponse<{ room: Room }>) => void;
   [EVENTS.ROOM_JOIN_FAILED]: (res: SocketResponse<{ message: string }>) => void;
   [EVENTS.VIEWER_JOINED]: (
-    res: SocketResponse<{ viewerSocketId: string; joinedAt: string; displayName: string }>,
+    res: SocketResponse<{ viewerSocketId: string; joinedAt: number; displayName: string }>,
   ) => void;
   [EVENTS.VIEWER_LEFT]: (res: SocketResponse<{ viewerSocketId: string }>) => void;
   [EVENTS.VIEWER_READY]: (res: SocketResponse<{ viewerSocketId: string }>) => void;

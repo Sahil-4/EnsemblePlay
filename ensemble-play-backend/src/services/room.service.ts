@@ -6,19 +6,7 @@ import type { SessionRepository } from "../repositories/session.repository.js";
 import { sessionRepository } from "../repositories/session.repository.js";
 import { config } from "../config.js";
 import { SERVICE_ERROR, ServiceError } from "./errors.js";
-
-type ViewerSummary = {
-  viewerSocketId: string;
-  joinedAt: string;
-  displayName: string;
-};
-
-type DepartureResult =
-  | { type: "viewerLeft"; roomId: string; viewerSocketId: string }
-  | { type: "roomDestroyed"; roomId: string }
-  | { type: "hostChanged"; roomId: string; newHost: { socketId: string; displayName: string } };
-
-type DisconnectResult = { type: "none" } | DepartureResult;
+import type { DepartureResult, DisconnectResult, ViewerSummary } from "../types/room.types.js";
 
 class RoomService {
   constructor(
@@ -31,7 +19,7 @@ class RoomService {
     displayName: string,
     password?: string,
   ): { host: Viewer; room: Room } {
-    const host = new Viewer(socketId, new Date().toUTCString(), displayName);
+    const host = new Viewer(socketId, Date.now(), displayName);
     const expiryMs = config.roomExpiryMs > 0 ? config.roomExpiryMs : 3 * 60 * 60 * 1000;
     const room = new Room(host, expiryMs);
 
@@ -75,7 +63,7 @@ class RoomService {
       throw new ServiceError(SERVICE_ERROR.WRONG_PASSWORD, "wrong password");
     }
 
-    const viewer = new Viewer(socketId, new Date().toUTCString(), displayName);
+    const viewer = new Viewer(socketId, Date.now(), displayName);
     room.addViewer(viewer);
     this.sessions.map(socketId, room.getRoomId());
 
@@ -130,8 +118,11 @@ class RoomService {
     isReady: boolean,
   ): { roomId: string; viewerSocketId: string } {
     const room = this.getExistingRoom(roomId);
+    const found = room.setViewerIsReady(socketId, isReady);
 
-    room.setViewerIsReady(socketId, isReady);
+    if (!found) {
+      throw new ServiceError(SERVICE_ERROR.VIEWER_NOT_FOUND, "viewer not found in room");
+    }
 
     return { roomId, viewerSocketId: socketId };
   }

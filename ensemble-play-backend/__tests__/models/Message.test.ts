@@ -1,7 +1,7 @@
 import Message from "../../src/models/Message.js";
 
 describe("Message", () => {
-  const TIMESTAMP = "Mon, 01 Jan 2024 00:00:00 GMT";
+  const TIMESTAMP = 1704067200000;
   const SOCKET_ID = "socket-abc";
   const DISPLAY_NAME = "Alice";
   const CONTENT = "hello world";

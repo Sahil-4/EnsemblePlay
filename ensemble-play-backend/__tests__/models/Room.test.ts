@@ -6,8 +6,10 @@ describe("Room", () => {
   let host: Viewer;
   let room: Room;
 
+  const TS = 1704067200000;
+
   beforeEach(() => {
-    host = new Viewer("host-socket", "Mon, 01 Jan 2024 00:00:00 GMT", "Alice");
+    host = new Viewer("host-socket", TS, "Alice");
     room = new Room(host);
   });
 
@@ -20,7 +22,7 @@ describe("Room", () => {
   });
 
   it("setHost updates the host", () => {
-    const newHost = new Viewer("new-socket", "ts", "Bob");
+    const newHost = new Viewer("new-socket", TS, "Bob");
     room.setHost(newHost);
     expect(room.getHost()).toBe(newHost);
   });
@@ -68,25 +70,25 @@ describe("Room", () => {
 
   describe("viewer management", () => {
     it("addViewer appends viewer to the list", () => {
-      const viewer = new Viewer("v1", "ts", "Bob");
+      const viewer = new Viewer("v1", TS, "Bob");
       room.addViewer(viewer);
       expect(room.getViewersList()).toContain(viewer);
     });
 
     it("addViewer returns this for chaining", () => {
-      expect(room.addViewer(new Viewer("v1", "ts", "Bob"))).toBe(room);
+      expect(room.addViewer(new Viewer("v1", TS, "Bob"))).toBe(room);
     });
 
     it("removeViewer removes the viewer by socketId", () => {
-      const viewer = new Viewer("v1", "ts", "Bob");
+      const viewer = new Viewer("v1", TS, "Bob");
       room.addViewer(viewer);
       room.removeViewer("v1");
       expect(room.getViewersList()).not.toContain(viewer);
     });
 
     it("removeViewer does not affect other viewers", () => {
-      const v1 = new Viewer("v1", "ts", "Bob");
-      const v2 = new Viewer("v2", "ts", "Carol");
+      const v1 = new Viewer("v1", TS, "Bob");
+      const v2 = new Viewer("v2", TS, "Carol");
       room.addViewer(v1).addViewer(v2);
       room.removeViewer("v1");
       expect(room.getViewersList()).toContain(v2);
@@ -94,7 +96,7 @@ describe("Room", () => {
     });
 
     it("setViewerIsReady sets ready state for the matching viewer", () => {
-      const viewer = new Viewer("v1", "ts", "Bob");
+      const viewer = new Viewer("v1", TS, "Bob");
       room.addViewer(viewer);
       room.setViewerIsReady("v1", true);
       expect(viewer.getIsReady()).toBe(true);
@@ -109,14 +111,14 @@ describe("Room", () => {
 
   describe("message management", () => {
     it("addMessage appends message to list", () => {
-      const msg = new Message("ts", "v1", "Bob", "hi");
+      const msg = new Message(TS, "v1", "Bob", "hi");
       room.addMessage(msg);
       expect(room.getMessagesList()).toContain(msg);
     });
 
     it("accumulates multiple messages in order", () => {
-      const m1 = new Message("ts1", "v1", "Bob", "first");
-      const m2 = new Message("ts2", "v1", "Bob", "second");
+      const m1 = new Message(TS, "v1", "Bob", "first");
+      const m2 = new Message(TS + 1, "v1", "Bob", "second");
       room.addMessage(m1).addMessage(m2);
       expect(room.getMessagesList()).toEqual([m1, m2]);
     });
@@ -139,16 +141,15 @@ describe("Room", () => {
     });
 
     it("setPlaybackLastSynced updates lastSynced", () => {
-      const ts = "Mon, 01 Jan 2024 00:00:00 GMT";
-      room.setPlaybackLastSynced(ts);
-      expect(room.getPlaybackInfo().getLastSynced()).toBe(ts);
+      room.setPlaybackLastSynced(TS);
+      expect(room.getPlaybackInfo().getLastSynced()).toBe(TS);
     });
 
     it("all playback setters return this for chaining", () => {
       expect(room.setPlaybackRemoteURL("url")).toBe(room);
       expect(room.setPlaybackIsPlaying(true)).toBe(room);
       expect(room.setPlaybackCurrentTime(5)).toBe(room);
-      expect(room.setPlaybackLastSynced("ts")).toBe(room);
+      expect(room.setPlaybackLastSynced(TS)).toBe(room);
     });
   });
 });

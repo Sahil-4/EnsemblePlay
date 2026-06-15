@@ -6,7 +6,7 @@ import { getRoomCode } from "../utils/index.js";
 class Room {
   _id: string;
   host: Viewer;
-  expiresAt: string;
+  expiresAt: number;
   playbackInfo: Playback;
   viewers: Array<Viewer>;
   messages: Array<Message>;
@@ -15,7 +15,7 @@ class Room {
   constructor(host: Viewer, expiryMs: number = 3 * 60 * 60 * 1000) {
     this._id = getRoomCode();
     this.host = host;
-    this.expiresAt = new Date(Date.now() + expiryMs).toUTCString();
+    this.expiresAt = Date.now() + expiryMs;
     this.playbackInfo = new Playback();
     this.viewers = new Array<Viewer>();
     this.messages = new Array<Message>();
@@ -70,7 +70,7 @@ class Room {
     return this;
   }
 
-  setPlaybackLastSynced(lastSynced: string) {
+  setPlaybackLastSynced(lastSynced: number) {
     this.playbackInfo.setLastSynced(lastSynced);
     return this;
   }
@@ -89,12 +89,11 @@ class Room {
     return this;
   }
 
-  setViewerIsReady(SocketId: string, state: boolean) {
-    const viewer = this.viewers.find((viewer) => viewer.getSocketId() === SocketId);
-    if (viewer) {
-      viewer.setIsReady(state);
-    }
-    return this;
+  setViewerIsReady(socketId: string, state: boolean): boolean {
+    const viewer = this.viewers.find((v) => v.getSocketId() === socketId);
+    if (!viewer) return false;
+    viewer.setIsReady(state);
+    return true;
   }
 
   getMessagesList() {
@@ -106,11 +105,19 @@ class Room {
     return this;
   }
 
+  trimMessages(maxLen: number) {
+    if (this.messages.length > maxLen) {
+      this.messages = this.messages.slice(-maxLen);
+    }
+    return this;
+  }
+
   toJSON() {
     return {
       _id: this._id,
       host: this.host,
       expiresAt: this.expiresAt,
+      hasPassword: this.hasPassword(),
       playbackInfo: this.playbackInfo,
       viewers: this.viewers,
       messages: this.messages,

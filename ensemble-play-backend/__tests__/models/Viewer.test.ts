@@ -2,7 +2,7 @@ import Viewer from "../../src/models/Viewer.js";
 
 describe("Viewer", () => {
   const SOCKET_ID = "socket-abc";
-  const JOINED_AT = "Mon, 01 Jan 2024 00:00:00 GMT";
+  const JOINED_AT = 1704067200000;
   const DISPLAY_NAME = "Alice";
 
   let viewer: Viewer;
@@ -11,7 +11,7 @@ describe("Viewer", () => {
     viewer = new Viewer(SOCKET_ID, JOINED_AT, DISPLAY_NAME);
   });
 
-  it("initialises all fields from constructor arguments", () => {
+  it("initializes all fields from constructor arguments", () => {
     expect(viewer.socketId).toBe(SOCKET_ID);
     expect(viewer.joinedAt).toBe(JOINED_AT);
     expect(viewer.displayName).toBe(DISPLAY_NAME);

@@ -1,6 +1,7 @@
 import Message from "../models/Message.js";
 import type { RoomRepository } from "../repositories/room.repository.js";
 import { roomRepository } from "../repositories/room.repository.js";
+import { config } from "../config.js";
 import { SERVICE_ERROR, ServiceError } from "./errors.js";
 
 class MessageService {
@@ -19,14 +20,10 @@ class MessageService {
       throw new ServiceError(SERVICE_ERROR.VIEWER_NOT_FOUND, "viewer not found");
     }
 
-    const message = new Message(
-      new Date().toUTCString(),
-      socketId,
-      viewer.getDisplayName(),
-      messageContent,
-    );
+    const message = new Message(Date.now(), socketId, viewer.getDisplayName(), messageContent);
 
     room.addMessage(message);
+    room.trimMessages(config.maxMessageHistoryLen);
 
     return { message };
   }

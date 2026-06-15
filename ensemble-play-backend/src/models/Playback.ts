@@ -2,7 +2,7 @@ class Playback {
   remoteURL: string | null;
   isPlaying: boolean;
   currentTime: number;
-  lastSynced: string | null;
+  lastSynced: number | null;
 
   constructor() {
     this.remoteURL = null;
@@ -38,7 +38,7 @@ class Playback {
     return this.currentTime;
   }
 
-  setLastSynced(lastSynced: string) {
+  setLastSynced(lastSynced: number) {
     this.lastSynced = lastSynced;
     return this;
   }

@@ -14,6 +14,7 @@ import { ServiceError, SERVICE_ERROR } from "../services/errors.js";
 import { EVENTS } from "../socket/events.js";
 import type { IOServerT, SocketServerT } from "../types/socket.types.js";
 import { emitControllerError, emitValidationError } from "./socket-controller.utils.js";
+import logger from "../utils/logger.js";
 
 class RoomController {
   constructor(private readonly service: RoomService) {}
@@ -29,7 +30,9 @@ class RoomController {
         validation.data.password,
       );
       await socket.join(room.getRoomId());
-      socket.emit(EVENTS.ROOM_CREATED, successResponse({ host, room }));
+      const response = successResponse({ host, room });
+      socket.emit(EVENTS.ROOM_CREATED, response);
+      logger.info("room created", { roomId: room.getRoomId(), hostSocketId: socket.id });
     } catch (error) {
       emitControllerError(socket, error);
     }
@@ -42,6 +45,7 @@ class RoomController {
     try {
       const result = this.service.destroyRoom(socket.id, validation.data.roomId);
       io.to(result.roomId).emit(EVENTS.ROOM_DESTROYED, successResponse(result));
+      logger.info("room destroyed", { roomId: result.roomId, bySocketId: socket.id });
     } catch (error) {
       emitControllerError(socket, error);
     }
@@ -72,14 +76,20 @@ class RoomController {
           .to(validation.data.roomId)
           .emit(EVENTS.VIEWER_JOINED, successResponse(result.viewer));
       }
+
+      logger.info("viewer joined room", {
+        roomId: validation.data.roomId,
+        socketId: socket.id,
+        displayName: validation.data.displayName,
+      });
     } catch (error) {
       if (error instanceof ServiceError && error.code === SERVICE_ERROR.ROOM_NOT_FOUND) {
-        socket.emit(EVENTS.ROOM_JOIN_FAILED, errorResponse("room not found"));
+        socket.emit(EVENTS.ROOM_JOIN_FAILED, errorResponse("room not found", SERVICE_ERROR.ROOM_NOT_FOUND));
         return;
       }
 
       if (error instanceof ServiceError && error.code === SERVICE_ERROR.WRONG_PASSWORD) {
-        socket.emit(EVENTS.ROOM_JOIN_FAILED, errorResponse("wrong password"));
+        socket.emit(EVENTS.ROOM_JOIN_FAILED, errorResponse("wrong password", SERVICE_ERROR.WRONG_PASSWORD));
         return;
       }
 
@@ -100,6 +110,7 @@ class RoomController {
           EVENTS.ROOM_DESTROYED,
           successResponse({ roomId: result.roomId }),
         );
+        logger.info("room destroyed on host leave", { roomId: result.roomId });
         return;
       }
 
@@ -112,46 +123,52 @@ class RoomController {
           EVENTS.HOST_CHANGED,
           successResponse({ newHost: result.newHost }),
         );
+        logger.info("host changed on leave", { roomId: result.roomId, newHostSocketId: result.newHost.socketId });
         return;
       }
 
       socket
         .to(result.roomId)
         .emit(EVENTS.VIEWER_LEFT, successResponse({ viewerSocketId: result.viewerSocketId }));
+      logger.info("viewer left room", { roomId: result.roomId, socketId: socket.id });
     } catch (error) {
       emitControllerError(socket, error);
     }
   }
 
-  setViewerReady(socket: SocketServerT, payload: unknown): void {
+  setViewerReady(socket: SocketServerT, payload: unknown, ack?: (res: unknown) => void): void {
     const validation = validateViewerReadyDTO(payload);
     if (!emitValidationError(socket, validation)) return;
 
     try {
       const result = this.service.setViewerReady(socket.id, validation.data.roomId, true);
-      socket.to(result.roomId).emit(
-        EVENTS.VIEWER_READY,
-        successResponse({
-          viewerSocketId: result.viewerSocketId,
-        }),
-      );
+      const response = successResponse({ viewerSocketId: result.viewerSocketId });
+      socket.to(result.roomId).emit(EVENTS.VIEWER_READY, response);
+      if (typeof ack === "function") {
+        ack(response);
+      } else {
+        socket.emit(EVENTS.VIEWER_READY, response);
+      }
+      logger.debug("viewer ready", { roomId: result.roomId, socketId: socket.id });
     } catch (error) {
       emitControllerError(socket, error);
     }
   }
 
-  setViewerUnready(socket: SocketServerT, payload: unknown): void {
+  setViewerUnready(socket: SocketServerT, payload: unknown, ack?: (res: unknown) => void): void {
     const validation = validateViewerUnreadyDTO(payload);
     if (!emitValidationError(socket, validation)) return;
 
     try {
       const result = this.service.setViewerReady(socket.id, validation.data.roomId, false);
-      socket.to(result.roomId).emit(
-        EVENTS.VIEWER_UNREADY,
-        successResponse({
-          viewerSocketId: result.viewerSocketId,
-        }),
-      );
+      const response = successResponse({ viewerSocketId: result.viewerSocketId });
+      socket.to(result.roomId).emit(EVENTS.VIEWER_UNREADY, response);
+      if (typeof ack === "function") {
+        ack(response);
+      } else {
+        socket.emit(EVENTS.VIEWER_UNREADY, response);
+      }
+      logger.debug("viewer unready", { roomId: result.roomId, socketId: socket.id });
     } catch (error) {
       emitControllerError(socket, error);
     }
@@ -169,6 +186,7 @@ class RoomController {
       );
       io.to(result.roomId).emit(EVENTS.VIEWER_KICKED, successResponse(result));
       io.sockets.sockets.get(result.viewerSocketId)?.disconnect(true);
+      logger.info("viewer kicked", { roomId: result.roomId, targetSocketId: result.viewerSocketId, bySocketId: socket.id });
     } catch (error) {
       emitControllerError(socket, error);
     }
@@ -183,22 +201,23 @@ class RoomController {
           EVENTS.ROOM_DESTROYED,
           successResponse({ roomId: result.roomId }),
         );
+        logger.info("room destroyed on disconnect", { roomId: result.roomId, socketId: socket.id });
         return;
       }
 
       if (result.type === "hostChanged") {
         io.to(result.roomId).emit(EVENTS.VIEWER_LEFT, successResponse({ viewerSocketId: socket.id }));
         io.to(result.roomId).emit(EVENTS.HOST_CHANGED, successResponse({ newHost: result.newHost }));
+        logger.info("host changed on disconnect", { roomId: result.roomId, socketId: socket.id, newHostSocketId: result.newHost.socketId });
         return;
       }
 
       if (result.type === "viewerLeft") {
         socket.to(result.roomId).emit(
           EVENTS.VIEWER_LEFT,
-          successResponse({
-            viewerSocketId: result.viewerSocketId,
-          }),
+          successResponse({ viewerSocketId: result.viewerSocketId }),
         );
+        logger.info("viewer disconnected", { roomId: result.roomId, socketId: socket.id });
       }
     } catch (error) {
       emitControllerError(socket, error);

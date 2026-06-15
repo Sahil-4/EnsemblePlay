@@ -25,7 +25,7 @@ describe("MessageService", () => {
     };
     service = new MessageService(roomRepo);
 
-    const host = new Viewer(HOST_SOCKET, new Date().toUTCString(), "Alice");
+    const host = new Viewer(HOST_SOCKET, Date.now(), "Alice");
     room = new Room(host);
     room.addViewer(host);
     roomRepo.save(room);

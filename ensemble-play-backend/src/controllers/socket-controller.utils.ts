@@ -3,6 +3,8 @@ import { ServiceError } from "../services/errors.js";
 import { EVENTS } from "../socket/events.js";
 import type { SocketServerT } from "../types/socket.types.js";
 
+const VALIDATION_ERROR = "VALIDATION_ERROR";
+
 type ValidationResult<T> = { success: true; data: T } | { success: false; error: string };
 
 export const emitValidationError = <T>(
@@ -13,13 +15,13 @@ export const emitValidationError = <T>(
     return true;
   }
 
-  socket.emit(EVENTS.ERROR, errorResponse(validation.error));
+  socket.emit(EVENTS.ERROR, errorResponse(validation.error, VALIDATION_ERROR));
   return false;
 };
 
 export const emitControllerError = (socket: SocketServerT, error: unknown): void => {
   if (error instanceof ServiceError) {
-    socket.emit(EVENTS.ERROR, errorResponse(error.message));
+    socket.emit(EVENTS.ERROR, errorResponse(error.message, error.code));
     return;
   }
 
