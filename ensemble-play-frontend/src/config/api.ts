@@ -1,8 +1,5 @@
-import { Platform } from "react-native";
+import ENV from "./env.ts";
 
-const API_URL = Platform.select({
-  android: "http://10.0.2.2:8000",
-  default: "http://localhost:8000",
-});
+const API_URL = `http://${ENV.apiHost}:${ENV.apiPort}`;
 
 export { API_URL };
