@@ -1,4 +1,23 @@
 module.exports = {
   presets: ["module:@react-native/babel-preset"],
-  plugins: ["react-native-reanimated/plugin"],
+  plugins: [
+    [
+      "module-resolver",
+      {
+        root: ["./src"],
+        extensions: [".ts", ".tsx", ".js", ".jsx", ".json"],
+        alias: {
+          "@components": "./src/components",
+          "@screens": "./src/screens",
+          "@config": "./src/config",
+          "@constants": "./src/constants",
+          "@navigation": "./src/navigation",
+          "@store": "./src/store",
+          "@hooks": "./src/hooks",
+          "@context": "./src/context",
+        },
+      },
+    ],
+    "react-native-reanimated/plugin",
+  ],
 };
