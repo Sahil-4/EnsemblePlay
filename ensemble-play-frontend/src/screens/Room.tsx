@@ -5,11 +5,13 @@ import { RootStackParamList } from "../navigation/types.ts";
 type RoomScreenProps = NativeStackScreenProps<RootStackParamList, "Room">;
 
 const Room = ({ route }: RoomScreenProps) => {
+  const { roomId, displayName, actionType } = route.params;
+
   return (
     <View style={styles.container}>
-      <Text>RoomScreen</Text>
-      <Text>roomId: {route.params.roomId}</Text>
-      <Text>displayName: {route.params.displayName}</Text>
+      <Text>{actionType === "create" ? "Create Room" : "Join Room"}</Text>
+      <Text>roomId: {roomId}</Text>
+      <Text>displayName: {displayName}</Text>
     </View>
   );
 };
