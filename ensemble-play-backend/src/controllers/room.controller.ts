@@ -84,12 +84,18 @@ class RoomController {
       });
     } catch (error) {
       if (error instanceof ServiceError && error.code === SERVICE_ERROR.ROOM_NOT_FOUND) {
-        socket.emit(EVENTS.ROOM_JOIN_FAILED, errorResponse("room not found", SERVICE_ERROR.ROOM_NOT_FOUND));
+        socket.emit(
+          EVENTS.ROOM_JOIN_FAILED,
+          errorResponse("room not found", SERVICE_ERROR.ROOM_NOT_FOUND),
+        );
         return;
       }
 
       if (error instanceof ServiceError && error.code === SERVICE_ERROR.WRONG_PASSWORD) {
-        socket.emit(EVENTS.ROOM_JOIN_FAILED, errorResponse("wrong password", SERVICE_ERROR.WRONG_PASSWORD));
+        socket.emit(
+          EVENTS.ROOM_JOIN_FAILED,
+          errorResponse("wrong password", SERVICE_ERROR.WRONG_PASSWORD),
+        );
         return;
       }
 
@@ -123,7 +129,10 @@ class RoomController {
           EVENTS.HOST_CHANGED,
           successResponse({ newHost: result.newHost }),
         );
-        logger.info("host changed on leave", { roomId: result.roomId, newHostSocketId: result.newHost.socketId });
+        logger.info("host changed on leave", {
+          roomId: result.roomId,
+          newHostSocketId: result.newHost.socketId,
+        });
         return;
       }
 
@@ -186,7 +195,11 @@ class RoomController {
       );
       io.to(result.roomId).emit(EVENTS.VIEWER_KICKED, successResponse(result));
       io.sockets.sockets.get(result.viewerSocketId)?.disconnect(true);
-      logger.info("viewer kicked", { roomId: result.roomId, targetSocketId: result.viewerSocketId, bySocketId: socket.id });
+      logger.info("viewer kicked", {
+        roomId: result.roomId,
+        targetSocketId: result.viewerSocketId,
+        bySocketId: socket.id,
+      });
     } catch (error) {
       emitControllerError(socket, error);
     }
@@ -206,17 +219,26 @@ class RoomController {
       }
 
       if (result.type === "hostChanged") {
-        io.to(result.roomId).emit(EVENTS.VIEWER_LEFT, successResponse({ viewerSocketId: socket.id }));
-        io.to(result.roomId).emit(EVENTS.HOST_CHANGED, successResponse({ newHost: result.newHost }));
-        logger.info("host changed on disconnect", { roomId: result.roomId, socketId: socket.id, newHostSocketId: result.newHost.socketId });
+        io.to(result.roomId).emit(
+          EVENTS.VIEWER_LEFT,
+          successResponse({ viewerSocketId: socket.id }),
+        );
+        io.to(result.roomId).emit(
+          EVENTS.HOST_CHANGED,
+          successResponse({ newHost: result.newHost }),
+        );
+        logger.info("host changed on disconnect", {
+          roomId: result.roomId,
+          socketId: socket.id,
+          newHostSocketId: result.newHost.socketId,
+        });
         return;
       }
 
       if (result.type === "viewerLeft") {
-        socket.to(result.roomId).emit(
-          EVENTS.VIEWER_LEFT,
-          successResponse({ viewerSocketId: result.viewerSocketId }),
-        );
+        socket
+          .to(result.roomId)
+          .emit(EVENTS.VIEWER_LEFT, successResponse({ viewerSocketId: result.viewerSocketId }));
         logger.info("viewer disconnected", { roomId: result.roomId, socketId: socket.id });
       }
     } catch (error) {

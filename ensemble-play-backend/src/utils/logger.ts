@@ -7,7 +7,7 @@ const consoleFormat = format.combine(
   format.timestamp({ format: "YYYY-MM-DD HH:mm:ss" }),
   format.printf(({ level, message, timestamp, ...meta }) => {
     const metaStr = Object.keys(meta).length ? " " + JSON.stringify(meta) : "";
-    return `${timestamp} [${level}]: ${message}${metaStr}`;
+    return `${String(timestamp)} [${level}]: ${String(message)}${metaStr}`;
   }),
 );
 

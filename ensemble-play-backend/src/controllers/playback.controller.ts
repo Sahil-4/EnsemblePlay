@@ -16,7 +16,12 @@ import logger from "../utils/logger.js";
 class PlaybackController {
   constructor(private readonly service: PlaybackService) {}
 
-  setVideoSource(socket: SocketServerT, io: IOServerT, payload: unknown, ack?: (res: unknown) => void): void {
+  setVideoSource(
+    socket: SocketServerT,
+    io: IOServerT,
+    payload: unknown,
+    ack?: (res: unknown) => void,
+  ): void {
     const validation = validateSetVideoSourceDTO(payload);
     if (!emitValidationError(socket, validation)) return;
 
@@ -25,7 +30,11 @@ class PlaybackController {
       const response = successResponse(result);
       io.to(validation.data.roomId).emit(EVENTS.SET_VIDEO_SOURCE, response);
       if (typeof ack === "function") ack(response);
-      logger.info("video source set", { roomId: validation.data.roomId, socketId: socket.id, remoteURL: validation.data.remoteURL });
+      logger.info("video source set", {
+        roomId: validation.data.roomId,
+        socketId: socket.id,
+        remoteURL: validation.data.remoteURL,
+      });
     } catch (error) {
       emitControllerError(socket, error);
     }
@@ -57,13 +66,22 @@ class PlaybackController {
       const response = successResponse(result);
       io.to(validation.data.roomId).emit(EVENTS.PLAY, response);
       if (typeof ack === "function") ack(response);
-      logger.debug("play", { roomId: validation.data.roomId, socketId: socket.id, playbackTime: validation.data.playbackTime });
+      logger.debug("play", {
+        roomId: validation.data.roomId,
+        socketId: socket.id,
+        playbackTime: validation.data.playbackTime,
+      });
     } catch (error) {
       emitControllerError(socket, error);
     }
   }
 
-  pause(socket: SocketServerT, io: IOServerT, payload: unknown, ack?: (res: unknown) => void): void {
+  pause(
+    socket: SocketServerT,
+    io: IOServerT,
+    payload: unknown,
+    ack?: (res: unknown) => void,
+  ): void {
     const validation = validatePauseDTO(payload);
     if (!emitValidationError(socket, validation)) return;
 
@@ -72,7 +90,11 @@ class PlaybackController {
       const response = successResponse(result);
       io.to(validation.data.roomId).emit(EVENTS.PAUSE, response);
       if (typeof ack === "function") ack(response);
-      logger.debug("pause", { roomId: validation.data.roomId, socketId: socket.id, playbackTime: validation.data.playbackTime });
+      logger.debug("pause", {
+        roomId: validation.data.roomId,
+        socketId: socket.id,
+        playbackTime: validation.data.playbackTime,
+      });
     } catch (error) {
       emitControllerError(socket, error);
     }
@@ -87,7 +109,11 @@ class PlaybackController {
       const response = successResponse(result);
       io.to(validation.data.roomId).emit(EVENTS.SEEK, response);
       if (typeof ack === "function") ack(response);
-      logger.debug("seek", { roomId: validation.data.roomId, socketId: socket.id, playbackTime: validation.data.playbackTime });
+      logger.debug("seek", {
+        roomId: validation.data.roomId,
+        socketId: socket.id,
+        playbackTime: validation.data.playbackTime,
+      });
     } catch (error) {
       emitControllerError(socket, error);
     }

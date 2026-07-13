@@ -11,7 +11,7 @@ export const registerRoomHandlers = (
 ): void => {
   socket.on(EVENTS.CREATE_ROOM, (payload: unknown, ack?: (res: unknown) => void) => {
     logger.debug("event received", { event: EVENTS.CREATE_ROOM, socketId: socket.id });
-    controller.createRoom(socket, payload);
+    void controller.createRoom(socket, payload);
     // create-room response is emitted via room-created event; ack not applicable here
     void ack;
   });
@@ -24,13 +24,13 @@ export const registerRoomHandlers = (
 
   socket.on(EVENTS.JOIN_ROOM, (payload: unknown, ack?: (res: unknown) => void) => {
     logger.debug("event received", { event: EVENTS.JOIN_ROOM, socketId: socket.id });
-    controller.joinRoom(socket, payload);
+    void controller.joinRoom(socket, payload);
     void ack;
   });
 
   socket.on(EVENTS.LEAVE_ROOM, (payload: unknown, ack?: (res: unknown) => void) => {
     logger.debug("event received", { event: EVENTS.LEAVE_ROOM, socketId: socket.id });
-    controller.leaveRoom(socket, io, payload);
+    void controller.leaveRoom(socket, io, payload);
     void ack;
   });
 

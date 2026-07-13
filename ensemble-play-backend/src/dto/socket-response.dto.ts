@@ -14,10 +14,7 @@ class SocketResponse<T> {
 
 const successResponse = <T>(data: T): SocketResponse<T> => new SocketResponse(true, data);
 
-const errorResponse = (
-  message: string,
-  code?: string,
-): SocketResponse<{ message: string }> =>
+const errorResponse = (message: string, code?: string): SocketResponse<{ message: string }> =>
   new SocketResponse(false, { message }, message, code);
 
 export { SocketResponse, successResponse, errorResponse };

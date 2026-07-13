@@ -5,7 +5,10 @@ import { successResponse } from "../dto/socket-response.dto.js";
 import type { IOServerT } from "../types/socket.types.js";
 import logger from "../utils/logger.js";
 
-export const startRoomExpiryScheduler = (io: IOServerT, checkIntervalMs: number): NodeJS.Timeout => {
+export const startRoomExpiryScheduler = (
+  io: IOServerT,
+  checkIntervalMs: number,
+): NodeJS.Timeout => {
   return setInterval(() => {
     const now = Date.now();
 
