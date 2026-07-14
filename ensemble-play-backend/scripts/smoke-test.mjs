@@ -24,6 +24,7 @@ import { io } from "socket.io-client";
 // ── configuration ──────────────────────────────────────────────────────────
 
 const SERVER = process.argv[2] ?? process.env.SERVER_URL ?? "http://localhost:5000";
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN ?? "";
 const EVENT_TIMEOUT_MS = 3000; // max ms to wait for a socket event
 const SETTLE_MS = 200; // ms for server state to propagate before asserting
 
@@ -99,7 +100,10 @@ async function get(path, timeoutMs = 5000) {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), timeoutMs);
   try {
-    return await fetch(`${SERVER}${path}`, { signal: ac.signal });
+    return await fetch(`${SERVER}${path}`, {
+      signal: ac.signal,
+      headers: { Authorization: `Basic ${Buffer.from(`admin:${ADMIN_TOKEN}`).toString("base64")}` },
+    });
   } finally {
     clearTimeout(timer);
   }
