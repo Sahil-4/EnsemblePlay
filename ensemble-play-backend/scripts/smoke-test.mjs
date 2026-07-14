@@ -222,7 +222,7 @@ async function suiteRoomLifecycle() {
     room?.viewers.some((v) => v.displayName === "Bob"),
     "admin: Bob listed",
   );
-  check(typeof room?.expiresAt === "string", "admin: expiresAt is a string");
+  check(typeof room?.expiresAt === "number", "admin: expiresAt is a number");
 
   return { host, v1, v2, roomId };
 }
@@ -247,7 +247,7 @@ async function suiteChat(host, v1, v2, roomId) {
     atBob?.data?.message?.viewerDisplayName === "Alice",
     "message: sender displayName is correct",
   );
-  check(typeof atBob?.data?.message?.timestamp === "string", "message: timestamp is a string");
+  check(typeof atBob?.data?.message?.timestamp === "number", "message: timestamp is a number");
 
   section("Message broadcast — Bob sends");
 
