@@ -1,1 +1,2 @@
-export {};
+export { useSocket } from "./useSocket.ts";
+

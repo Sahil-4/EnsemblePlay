@@ -2,6 +2,7 @@ import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 import AppNavigator from "./navigation/AppNavigator.tsx";
+import { SocketProvider } from "./context/SocketContext.tsx";
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
@@ -10,7 +11,9 @@ const styles = StyleSheet.create({
 function App() {
   return (
     <GestureHandlerRootView style={styles.root}>
-      <AppNavigator />
+      <SocketProvider>
+        <AppNavigator />
+      </SocketProvider>
     </GestureHandlerRootView>
   );
 }
