@@ -3,10 +3,11 @@ module.exports = {
   extends: [
     "@react-native",
     "plugin:@typescript-eslint/recommended",
+    "plugin:react-native-a11y/all",
     "plugin:prettier/recommended",
   ],
   parser: "@typescript-eslint/parser",
-  plugins: ["@typescript-eslint", "prettier"],
+  plugins: ["@typescript-eslint", "react-native-a11y", "prettier"],
   rules: {
     "prettier/prettier": "warn",
     "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_" }],
