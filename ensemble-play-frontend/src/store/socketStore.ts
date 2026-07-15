@@ -1,9 +1,11 @@
 import { create } from "zustand";
-import { io, Socket } from "socket.io-client";
+import { io } from "socket.io-client";
 import NetInfo from "@react-native-community/netinfo";
 
+import type { SocketClientT } from "../types/socket.types.ts";
+
 type SocketStore = {
-  socket: Socket | null;
+  socket: SocketClientT | null;
   connect: (url: string) => Promise<void>;
   disconnect: () => void;
 };
@@ -20,7 +22,7 @@ export const useSocketStore = create<SocketStore>((set, get) => ({
     const socket = io(url, {
       transports: ["websocket"],
       reconnection: true,
-    });
+    }) as SocketClientT;
 
     set({ socket });
   },

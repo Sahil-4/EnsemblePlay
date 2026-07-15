@@ -5,28 +5,9 @@ import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { RootStackParamList } from "../navigation/types.ts";
 import { useSocket } from "@hooks/useSocket.ts";
 import { useRoomStore } from "@store/roomStore.ts";
+import type { RoomData, SocketResponse } from "../types/socket.types.ts";
 
 type RoomScreenProps = NativeStackScreenProps<RootStackParamList, "Room">;
-
-const EVENTS = {
-  CREATE_ROOM: "create-room",
-  JOIN_ROOM: "join-room",
-  ROOM_CREATED: "room-created",
-  ROOM_JOIN_SUCCESS: "room-join-success",
-  ROOM_JOIN_FAILED: "room-join-failed",
-  ERROR: "error",
-} as const;
-
-type SocketResponse<T> = {
-  success: boolean;
-  data?: T;
-  error?: string;
-  code?: string;
-};
-
-type RoomPayload = {
-  room: { _id: string };
-};
 
 const Room = ({ route }: RoomScreenProps) => {
   const { roomId, displayName, actionType } = route.params;
@@ -39,7 +20,7 @@ const Room = ({ route }: RoomScreenProps) => {
   useEffect(() => {
     if (!socket) return;
 
-    const handleRoomCreated = (response: SocketResponse<RoomPayload>) => {
+    const handleRoomCreated = (response: SocketResponse<{ room: RoomData }>) => {
       if (!response.data) return;
       setRoom({
         roomId: response.data.room._id,
@@ -49,7 +30,7 @@ const Room = ({ route }: RoomScreenProps) => {
       setStatus("joined");
     };
 
-    const handleRoomJoinSuccess = (response: SocketResponse<RoomPayload>) => {
+    const handleRoomJoinSuccess = (response: SocketResponse<{ room: RoomData }>) => {
       if (!response.data) return;
       setRoom({
         roomId: response.data.room._id,
@@ -69,22 +50,22 @@ const Room = ({ route }: RoomScreenProps) => {
       setStatus("error");
     };
 
-    socket.on(EVENTS.ROOM_CREATED, handleRoomCreated);
-    socket.on(EVENTS.ROOM_JOIN_SUCCESS, handleRoomJoinSuccess);
-    socket.on(EVENTS.ROOM_JOIN_FAILED, handleRoomJoinFailed);
-    socket.on(EVENTS.ERROR, handleError);
+    socket.on("room-created", handleRoomCreated);
+    socket.on("room-join-success", handleRoomJoinSuccess);
+    socket.on("room-join-failed", handleRoomJoinFailed);
+    socket.on("error", handleError);
 
     if (actionType === "create") {
-      socket.emit(EVENTS.CREATE_ROOM, { displayName });
+      socket.emit("create-room", { displayName });
     } else {
-      socket.emit(EVENTS.JOIN_ROOM, { roomId, displayName });
+      socket.emit("join-room", { roomId, displayName });
     }
 
     return () => {
-      socket.off(EVENTS.ROOM_CREATED, handleRoomCreated);
-      socket.off(EVENTS.ROOM_JOIN_SUCCESS, handleRoomJoinSuccess);
-      socket.off(EVENTS.ROOM_JOIN_FAILED, handleRoomJoinFailed);
-      socket.off(EVENTS.ERROR, handleError);
+      socket.off("room-created", handleRoomCreated);
+      socket.off("room-join-success", handleRoomJoinSuccess);
+      socket.off("room-join-failed", handleRoomJoinFailed);
+      socket.off("error", handleError);
       clearRoom();
     };
   }, [socket, actionType, roomId, displayName, setRoom, clearRoom]);

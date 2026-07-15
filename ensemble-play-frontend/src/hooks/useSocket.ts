@@ -1,9 +1,9 @@
 import { useContext } from "react";
-import { Socket } from "socket.io-client";
 
 import { SocketContext } from "@context/SocketContext.tsx";
+import type { SocketClientT } from "../types/socket.types.ts";
 
-export const useSocket = (): Socket | null => {
+export const useSocket = (): SocketClientT | null => {
   const context = useContext(SocketContext);
 
   if (context === undefined) {

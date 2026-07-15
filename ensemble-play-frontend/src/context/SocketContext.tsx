@@ -1,10 +1,10 @@
 import { createContext, ReactNode, useEffect } from "react";
-import { Socket } from "socket.io-client";
 
 import { useSocketStore } from "@store/socketStore.ts";
 import { API_URL } from "@config/api.ts";
+import type { SocketClientT } from "../types/socket.types.ts";
 
-export const SocketContext = createContext<Socket | null | undefined>(undefined);
+export const SocketContext = createContext<SocketClientT | null | undefined>(undefined);
 
 type SocketProviderProps = {
   children: ReactNode;
