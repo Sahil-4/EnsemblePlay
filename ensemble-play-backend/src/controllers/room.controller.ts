@@ -64,6 +64,7 @@ class RoomController {
       );
 
       if (result.alreadyJoined) {
+        await socket.join(validation.data.roomId);
         socket.emit(EVENTS.ROOM_JOIN_SUCCESS, successResponse({ room: result.room }));
         return;
       }
