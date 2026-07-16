@@ -1,18 +1,25 @@
 import { create } from "zustand";
 
-type RoomInfo = {
-  roomId: string;
-  displayName: string;
-  isHost: boolean;
-  participants?: string[];
-};
+import type { MessageData, RoomData, ViewerData } from "../types/socket.types.ts";
 
 type RoomStore = {
   roomId: string | null;
   displayName: string | null;
   isHost: boolean;
-  participants: string[];
-  setRoom: (room: RoomInfo) => void;
+  host: ViewerData | null;
+  viewers: ViewerData[];
+  messages: MessageData[];
+  error: string | null;
+  expiresAt: number | null;
+  hasPassword: boolean;
+  setRoom: (room: RoomData, localDisplayName: string, isHost: boolean) => void;
+  addViewer: (viewer: ViewerData) => void;
+  removeViewer: (socketId: string) => void;
+  setViewerReady: (socketId: string, ready: boolean) => void;
+  setHost: (host: ViewerData) => void;
+  addMessage: (message: MessageData) => void;
+  setError: (error: string) => void;
+  clearError: () => void;
   clearRoom: () => void;
 };
 
@@ -20,14 +27,52 @@ const initialState = {
   roomId: null,
   displayName: null,
   isHost: false,
-  participants: [],
+  host: null,
+  viewers: [],
+  messages: [],
+  error: null,
+  expiresAt: null,
+  hasPassword: false,
 };
 
 export const useRoomStore = create<RoomStore>((set) => ({
   ...initialState,
 
-  setRoom: ({ roomId, displayName, isHost, participants = [] }: RoomInfo) =>
-    set({ roomId, displayName, isHost, participants }),
+  setRoom: (room: RoomData, localDisplayName: string, isHost: boolean) =>
+    set({
+      roomId: room._id,
+      displayName: localDisplayName,
+      isHost,
+      host: room.host,
+      viewers: room.viewers,
+      messages: room.messages,
+      error: null,
+      expiresAt: room.expiresAt,
+      hasPassword: room.hasPassword,
+    }),
+
+  addViewer: (viewer: ViewerData) =>
+    set((state) => ({ viewers: [...state.viewers, viewer] })),
+
+  removeViewer: (socketId: string) =>
+    set((state) => ({
+      viewers: state.viewers.filter((viewer) => viewer.socketId !== socketId),
+    })),
+
+  setViewerReady: (socketId: string, ready: boolean) =>
+    set((state) => ({
+      viewers: state.viewers.map((viewer) =>
+        viewer.socketId === socketId ? { ...viewer, isReady: ready } : viewer
+      ),
+    })),
+
+  setHost: (host: ViewerData) => set({ host }),
+
+  addMessage: (message: MessageData) =>
+    set((state) => ({ messages: [...state.messages, message] })),
+
+  setError: (error: string) => set({ error }),
+  clearError: () => set({ error: null }),
 
   clearRoom: () => set(initialState),
 }));
