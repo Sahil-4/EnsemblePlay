@@ -51,8 +51,7 @@ export const useRoomStore = create<RoomStore>((set) => ({
       hasPassword: room.hasPassword,
     }),
 
-  addViewer: (viewer: ViewerData) =>
-    set((state) => ({ viewers: [...state.viewers, viewer] })),
+  addViewer: (viewer: ViewerData) => set((state) => ({ viewers: [...state.viewers, viewer] })),
 
   removeViewer: (socketId: string) =>
     set((state) => ({

@@ -1,8 +1,5 @@
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import {
-  LinkingOptions,
-  NavigationContainer,
-} from "@react-navigation/native";
+import { LinkingOptions, NavigationContainer } from "@react-navigation/native";
 import Header from "../components/Header/Header";
 import Home from "../screens/Home";
 import Room from "../screens/Room";

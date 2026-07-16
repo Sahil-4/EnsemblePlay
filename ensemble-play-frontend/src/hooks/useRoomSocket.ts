@@ -100,9 +100,7 @@ export function useRoomSocket(roomId: string | null): void {
       });
     };
 
-    const handleReceiveMessage: Parameters<typeof socket.on<"receive-message">>[1] = (
-      response
-    ) => {
+    const handleReceiveMessage: Parameters<typeof socket.on<"receive-message">>[1] = (response) => {
       if (!response.data) return;
       addMessage(response.data.message);
     };
