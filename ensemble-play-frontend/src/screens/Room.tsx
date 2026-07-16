@@ -1,59 +1,39 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import { RootStackParamList } from "../navigation/types.ts";
 import { useSocket } from "@hooks/useSocket.ts";
+import { useRoomSocket } from "@hooks/useRoomSocket.ts";
 import { useRoomStore } from "@store/roomStore.ts";
-import type { RoomData, SocketResponse } from "../types/socket.types.ts";
+import { usePlaybackStore } from "@store/playbackStore.ts";
 
 type RoomScreenProps = NativeStackScreenProps<RootStackParamList, "Room">;
 
 const Room = ({ route }: RoomScreenProps) => {
   const { roomId, displayName, actionType } = route.params;
   const socket = useSocket();
-  const setRoom = useRoomStore((state) => state.setRoom);
+
   const clearRoom = useRoomStore((state) => state.clearRoom);
-  const [status, setStatus] = useState<"pending" | "joined" | "error">("pending");
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const { isHost, viewers, messages, error, expiresAt } = useRoomStore((state) => ({
+    isHost: state.isHost,
+    viewers: state.viewers,
+    messages: state.messages,
+    error: state.error,
+    expiresAt: state.expiresAt,
+  }));
+
+  const clearPlayback = usePlaybackStore((state) => state.clearPlayback);
+  const { remoteURL, isPlaying, currentTime } = usePlaybackStore((state) => ({
+    remoteURL: state.remoteURL,
+    isPlaying: state.isPlaying,
+    currentTime: state.currentTime,
+  }));
+
+  useRoomSocket(roomId);
 
   useEffect(() => {
     if (!socket) return;
-
-    const handleRoomCreated = (response: SocketResponse<{ room: RoomData }>) => {
-      if (!response.data) return;
-      setRoom({
-        roomId: response.data.room._id,
-        displayName,
-        isHost: true,
-      });
-      setStatus("joined");
-    };
-
-    const handleRoomJoinSuccess = (response: SocketResponse<{ room: RoomData }>) => {
-      if (!response.data) return;
-      setRoom({
-        roomId: response.data.room._id,
-        displayName,
-        isHost: false,
-      });
-      setStatus("joined");
-    };
-
-    const handleRoomJoinFailed = (response: SocketResponse<{ message: string }>) => {
-      setErrorMessage(response.error ?? "Failed to join room");
-      setStatus("error");
-    };
-
-    const handleError = (response: SocketResponse<{ message: string }>) => {
-      setErrorMessage(response.error ?? "Something went wrong");
-      setStatus("error");
-    };
-
-    socket.on("room-created", handleRoomCreated);
-    socket.on("room-join-success", handleRoomJoinSuccess);
-    socket.on("room-join-failed", handleRoomJoinFailed);
-    socket.on("error", handleError);
 
     if (actionType === "create") {
       socket.emit("create-room", { displayName });
@@ -62,21 +42,32 @@ const Room = ({ route }: RoomScreenProps) => {
     }
 
     return () => {
-      socket.off("room-created", handleRoomCreated);
-      socket.off("room-join-success", handleRoomJoinSuccess);
-      socket.off("room-join-failed", handleRoomJoinFailed);
-      socket.off("error", handleError);
       clearRoom();
+      clearPlayback();
     };
-  }, [socket, actionType, roomId, displayName, setRoom, clearRoom]);
+  }, [socket, actionType, roomId, displayName, clearRoom, clearPlayback]);
+
+  const handlePlay = () => socket?.emit("play", { roomId, playbackTime: currentTime });
+  const handlePause = () => socket?.emit("pause", { roomId, playbackTime: currentTime });
+  const handleSeek = (time: number) => socket?.emit("seek", { roomId, playbackTime: time });
+  const handleSendMessage = (content: string) =>
+    socket?.emit("send-message", { roomId, messageContent: content });
+  const handleSetVideoSource = (url: string) =>
+    socket?.emit("set-video-source", { roomId, remoteURL: url });
+  const handleLeave = () => socket?.emit("leave-room", { roomId });
 
   return (
     <View style={styles.container}>
       <Text>{actionType === "create" ? "Create Room" : "Join Room"}</Text>
       <Text>roomId: {roomId}</Text>
       <Text>displayName: {displayName}</Text>
-      <Text>status: {status}</Text>
-      {errorMessage ? <Text>{errorMessage}</Text> : null}
+      <Text>isHost: {String(isHost)}</Text>
+      <Text>viewers: {viewers.length}</Text>
+      <Text>messages: {messages.length}</Text>
+      <Text>remoteURL: {remoteURL ?? "none"}</Text>
+      <Text>isPlaying: {String(isPlaying)}</Text>
+      <Text>expiresAt: {expiresAt ?? "n/a"}</Text>
+      {error ? <Text>{error}</Text> : null}
     </View>
   );
 };
