@@ -1,5 +1,6 @@
 module.exports = {
   preset: "@react-native/jest-preset",
+  coverageProvider: "v8",
   testPathIgnorePatterns: ["/node_modules/", "/android/", "/ios/"],
   transformIgnorePatterns: [
     "node_modules/(?!((jest-)?react-native|@react-native(-community)?|@react-navigation|react-native-gesture-handler|react-native-reanimated|react-native-screens|react-native-safe-area-context)/)",
