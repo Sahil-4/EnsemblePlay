@@ -171,6 +171,19 @@ describe("roomStore — viewer actions", () => {
     expect(useRoomStore.getState().viewers).toHaveLength(1);
   });
 
+  it("removeViewer removes all entries when duplicates share the same socketId", () => {
+    // addViewer does not deduplicate, so duplicates are possible;
+    // removeViewer uses filter which removes every matching entry
+    const viewer = mockViewer("socket-dup", "Eve");
+    useRoomStore.getState().addViewer(viewer);
+    useRoomStore.getState().addViewer(viewer);
+    expect(useRoomStore.getState().viewers).toHaveLength(2);
+
+    useRoomStore.getState().removeViewer("socket-dup");
+
+    expect(useRoomStore.getState().viewers).toEqual([]);
+  });
+
   it("setViewerReady sets isReady true for the matching viewer only", () => {
     const room = mockRoom();
     room.viewers = [mockViewer("socket-2", "Bob", false), mockViewer("socket-3", "Carol", false)];
@@ -191,6 +204,41 @@ describe("roomStore — viewer actions", () => {
     useRoomStore.getState().setViewerReady("socket-2", false);
 
     expect(useRoomStore.getState().viewers[0].isReady).toBe(false);
+  });
+
+  it("setViewerReady is idempotent when setting true on an already-ready viewer", () => {
+    const room = mockRoom();
+    room.viewers = [mockViewer("socket-2", "Bob", true)];
+    useRoomStore.getState().setRoom(room, "Alice", true);
+
+    useRoomStore.getState().setViewerReady("socket-2", true);
+
+    expect(useRoomStore.getState().viewers[0].isReady).toBe(true);
+  });
+
+  it("setViewerReady is idempotent when setting false on an already-unready viewer", () => {
+    const room = mockRoom();
+    room.viewers = [mockViewer("socket-2", "Bob", false)];
+    useRoomStore.getState().setRoom(room, "Alice", true);
+
+    useRoomStore.getState().setViewerReady("socket-2", false);
+
+    expect(useRoomStore.getState().viewers[0].isReady).toBe(false);
+  });
+
+  it("setViewerReady preserves all other viewer fields after the spread", () => {
+    const original = { socketId: "socket-2", displayName: "Bob", joinedAt: 9876, isReady: false };
+    const room = mockRoom();
+    room.viewers = [original];
+    useRoomStore.getState().setRoom(room, "Alice", true);
+
+    useRoomStore.getState().setViewerReady("socket-2", true);
+
+    const updated = useRoomStore.getState().viewers[0];
+    expect(updated.socketId).toBe("socket-2");
+    expect(updated.displayName).toBe("Bob");
+    expect(updated.joinedAt).toBe(9876);
+    expect(updated.isReady).toBe(true);
   });
 
   it("setViewerReady is a no-op if socketId is not in the viewers list", () => {
@@ -236,6 +284,15 @@ describe("roomStore — message actions", () => {
 
     expect(useRoomStore.getState().messages).toHaveLength(1);
     expect(useRoomStore.getState().messages[0]).toEqual(msg);
+  });
+
+  it("addMessage appends a duplicate message id without deduplication", () => {
+    const msg = mockMessage("msg-1", "hello");
+    useRoomStore.getState().addMessage(msg);
+    useRoomStore.getState().addMessage(msg);
+
+    // store does not deduplicate — server is responsible for not sending duplicates
+    expect(useRoomStore.getState().messages).toHaveLength(2);
   });
 
   it("addMessage preserves insertion order across multiple calls", () => {

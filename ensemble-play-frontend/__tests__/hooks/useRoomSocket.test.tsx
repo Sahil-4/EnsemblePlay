@@ -1,0 +1,772 @@
+import { act, cleanup, renderHook } from "@testing-library/react-native";
+
+import { useRoomSocket } from "../../src/hooks/useRoomSocket.ts";
+import { useSocket } from "../../src/hooks/useSocket.ts";
+import { useRoomStore } from "../../src/store/roomStore.ts";
+import { usePlaybackStore } from "../../src/store/playbackStore.ts";
+import type {
+  MessageData,
+  PlaybackData,
+  RoomData,
+  ViewerData,
+} from "../../src/types/socket.types.ts";
+
+jest.mock("../../src/hooks/useSocket.ts", () => ({
+  useSocket: jest.fn(),
+}));
+
+const mockUseSocket = useSocket as jest.Mock;
+
+// ─── helpers ─────────────────────────────────────────────────────────────────
+
+type MockSocket = {
+  id: string;
+  on: jest.Mock;
+  off: jest.Mock;
+  emit: jest.Mock;
+};
+
+const makeMockSocket = (
+  id = "test-socket-id",
+): { socket: MockSocket; handlers: Record<string, (payload: any) => void> } => {
+  const handlers: Record<string, (payload: any) => void> = {};
+  const socket: MockSocket = {
+    id,
+    on: jest.fn((event: string, handler: (payload: any) => void) => {
+      handlers[event] = handler;
+    }),
+    off: jest.fn(),
+    emit: jest.fn(),
+  };
+  return { socket, handlers };
+};
+
+const makeRoom = (): RoomData => ({
+  _id: "room-abc",
+  host: { socketId: "host-sock", joinedAt: 1000, isReady: false, displayName: "Host" },
+  expiresAt: Date.now() + 3_600_000,
+  hasPassword: false,
+  playbackInfo: {
+    remoteURL: "http://example.com/video.mp4",
+    isPlaying: false,
+    currentTime: 0,
+    lastSynced: null,
+  },
+  viewers: [],
+  messages: [],
+});
+
+const makeViewer = (overrides?: Partial<ViewerData>): ViewerData => ({
+  socketId: "viewer-sock",
+  joinedAt: 2000,
+  isReady: false,
+  displayName: "Viewer",
+  ...overrides,
+});
+
+const makeMessage = (): MessageData => ({
+  id: "msg-1",
+  timestamp: 3000,
+  viewerSocketId: "viewer-sock",
+  viewerDisplayName: "Viewer",
+  content: "Hello!",
+});
+
+const makePlayback = (): PlaybackData => ({
+  remoteURL: "http://example.com/stream.m3u8",
+  isPlaying: true,
+  currentTime: 42,
+  lastSynced: 9999,
+});
+
+const ALL_EVENTS = [
+  "room-created",
+  "room-join-success",
+  "room-join-failed",
+  "room-destroyed",
+  "viewer-joined",
+  "viewer-left",
+  "viewer-ready",
+  "viewer-unready",
+  "viewer-kicked",
+  "host-changed",
+  "receive-message",
+  "set-video-source",
+  "get-playback-info",
+  "play",
+  "pause",
+  "seek",
+  "error",
+] as const;
+
+// ─── lifecycle ───────────────────────────────────────────────────────────────
+
+beforeEach(() => {
+  useRoomStore.getState().clearRoom();
+  usePlaybackStore.getState().clearPlayback();
+  jest.clearAllMocks();
+});
+
+afterEach(async () => {
+  await cleanup();
+  jest.restoreAllMocks();
+});
+
+// ─── socket is null ──────────────────────────────────────────────────────────
+
+describe("useRoomSocket — socket is null", () => {
+  it("does not throw and does not attempt to register handlers", async () => {
+    mockUseSocket.mockReturnValue(null);
+    // If the hook forgot to guard against null it would crash on null.on(...)
+    await expect(renderHook(() => useRoomSocket("room-abc"))).resolves.toBeDefined();
+  });
+});
+
+// ─── event handler registration ──────────────────────────────────────────────
+
+describe("useRoomSocket — event handler registration", () => {
+  it("registers all 17 event handlers on mount", async () => {
+    const { socket } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    expect(socket.on).toHaveBeenCalledTimes(17);
+    for (const event of ALL_EVENTS) {
+      expect(socket.on).toHaveBeenCalledWith(event, expect.any(Function));
+    }
+  });
+
+  it("deregisters all 17 event handlers on unmount", async () => {
+    const { socket } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+
+    const { unmount } = await renderHook(() => useRoomSocket("room-abc"));
+    await unmount();
+
+    expect(socket.off).toHaveBeenCalledTimes(17);
+    for (const event of ALL_EVENTS) {
+      expect(socket.off).toHaveBeenCalledWith(event, expect.any(Function));
+    }
+  });
+
+  it("passes the same handler references to off as were passed to on", async () => {
+    const { socket } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+
+    const { unmount } = await renderHook(() => useRoomSocket("room-abc"));
+
+    const onHandlers = new Map<string, Function>(
+      socket.on.mock.calls.map(([event, handler]: [string, Function]) => [event, handler]),
+    );
+
+    await unmount();
+
+    for (const [event, handler] of socket.off.mock.calls as [string, Function][]) {
+      expect(onHandlers.get(event)).toBe(handler);
+    }
+  });
+
+  it("registers handlers when socket becomes available after initially being null", async () => {
+    mockUseSocket.mockReturnValue(null);
+    const { socket } = makeMockSocket();
+
+    const { rerender } = await renderHook(() => useRoomSocket("room-abc"));
+    expect(socket.on).not.toHaveBeenCalled();
+
+    mockUseSocket.mockReturnValue(socket);
+    await rerender({});
+
+    expect(socket.on).toHaveBeenCalledTimes(17);
+  });
+});
+
+// ─── room-created ────────────────────────────────────────────────────────────
+
+describe("useRoomSocket — room-created", () => {
+  it("sets room as host and sets playback when data is present", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    const room = makeRoom();
+    await act(async () => {
+      handlers["room-created"]({ data: { room, host: room.host } });
+    });
+
+    expect(useRoomStore.getState().roomId).toBe(room._id);
+    expect(useRoomStore.getState().isHost).toBe(true);
+    expect(usePlaybackStore.getState().remoteURL).toBe(room.playbackInfo.remoteURL);
+    expect(usePlaybackStore.getState().isPlaying).toBe(room.playbackInfo.isPlaying);
+  });
+
+  it("does not update stores when data is missing", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["room-created"]({ data: undefined });
+    });
+
+    expect(useRoomStore.getState().roomId).toBeNull();
+    expect(usePlaybackStore.getState().remoteURL).toBeNull();
+  });
+});
+
+// ─── room-join-success ───────────────────────────────────────────────────────
+
+describe("useRoomSocket — room-join-success", () => {
+  it("sets room as non-host and sets playback when data is present", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    const room = makeRoom();
+    await act(async () => {
+      handlers["room-join-success"]({ data: { room } });
+    });
+
+    expect(useRoomStore.getState().roomId).toBe(room._id);
+    expect(useRoomStore.getState().isHost).toBe(false);
+    expect(usePlaybackStore.getState().remoteURL).toBe(room.playbackInfo.remoteURL);
+  });
+
+  it("does not update stores when data is missing", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["room-join-success"]({ data: undefined });
+    });
+
+    expect(useRoomStore.getState().roomId).toBeNull();
+  });
+});
+
+// ─── room-join-failed ────────────────────────────────────────────────────────
+
+describe("useRoomSocket — room-join-failed", () => {
+  it("sets error from response.error when present", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["room-join-failed"]({ error: "Room is full", data: undefined });
+    });
+
+    expect(useRoomStore.getState().error).toBe("Room is full");
+  });
+
+  it("falls back to data.message when response.error is absent", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["room-join-failed"]({ data: { message: "Wrong password" } });
+    });
+
+    expect(useRoomStore.getState().error).toBe("Wrong password");
+  });
+
+  it("uses the default message when both response.error and data.message are absent", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["room-join-failed"]({ data: undefined });
+    });
+
+    expect(useRoomStore.getState().error).toBe("Failed to join room");
+  });
+});
+
+// ─── room-destroyed ──────────────────────────────────────────────────────────
+
+describe("useRoomSocket — room-destroyed", () => {
+  it("clears room and playback stores", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    const room = makeRoom();
+    await act(async () => {
+      handlers["room-created"]({ data: { room, host: room.host } });
+    });
+    expect(useRoomStore.getState().roomId).toBe(room._id);
+
+    await act(async () => {
+      handlers["room-destroyed"]({ data: { roomId: room._id } });
+    });
+
+    expect(useRoomStore.getState().roomId).toBeNull();
+    expect(usePlaybackStore.getState().remoteURL).toBeNull();
+  });
+});
+
+// ─── viewer-joined ───────────────────────────────────────────────────────────
+
+describe("useRoomSocket — viewer-joined", () => {
+  it("adds the viewer to the store with isReady: false when data is present", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["viewer-joined"]({
+        data: { viewerSocketId: "v-sock", joinedAt: 4000, displayName: "Alice" },
+      });
+    });
+
+    const viewers = useRoomStore.getState().viewers;
+    expect(viewers).toHaveLength(1);
+    expect(viewers[0]).toEqual({
+      socketId: "v-sock",
+      joinedAt: 4000,
+      isReady: false,
+      displayName: "Alice",
+    });
+  });
+
+  it("does not modify viewers when data is missing", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["viewer-joined"]({ data: undefined });
+    });
+
+    expect(useRoomStore.getState().viewers).toHaveLength(0);
+  });
+});
+
+// ─── viewer-left ─────────────────────────────────────────────────────────────
+
+describe("useRoomSocket — viewer-left", () => {
+  it("removes the viewer from the store when data is present", async () => {
+    useRoomStore.getState().addViewer(makeViewer({ socketId: "v-sock" }));
+
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["viewer-left"]({ data: { viewerSocketId: "v-sock" } });
+    });
+
+    expect(useRoomStore.getState().viewers).toHaveLength(0);
+  });
+
+  it("does not modify viewers when data is missing", async () => {
+    useRoomStore.getState().addViewer(makeViewer({ socketId: "v-sock" }));
+
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["viewer-left"]({ data: undefined });
+    });
+
+    expect(useRoomStore.getState().viewers).toHaveLength(1);
+  });
+});
+
+// ─── viewer-ready ────────────────────────────────────────────────────────────
+
+describe("useRoomSocket — viewer-ready", () => {
+  it("marks the viewer as ready when data is present", async () => {
+    useRoomStore.getState().addViewer(makeViewer({ socketId: "v-sock", isReady: false }));
+
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["viewer-ready"]({ data: { viewerSocketId: "v-sock" } });
+    });
+
+    expect(useRoomStore.getState().viewers[0].isReady).toBe(true);
+  });
+
+  it("does not modify viewers when data is missing", async () => {
+    useRoomStore.getState().addViewer(makeViewer({ socketId: "v-sock", isReady: false }));
+
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["viewer-ready"]({ data: undefined });
+    });
+
+    expect(useRoomStore.getState().viewers[0].isReady).toBe(false);
+  });
+});
+
+// ─── viewer-unready ──────────────────────────────────────────────────────────
+
+describe("useRoomSocket — viewer-unready", () => {
+  it("marks the viewer as not ready when data is present", async () => {
+    useRoomStore.getState().addViewer(makeViewer({ socketId: "v-sock", isReady: true }));
+
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["viewer-unready"]({ data: { viewerSocketId: "v-sock" } });
+    });
+
+    expect(useRoomStore.getState().viewers[0].isReady).toBe(false);
+  });
+
+  it("does not modify viewers when data is missing", async () => {
+    useRoomStore.getState().addViewer(makeViewer({ socketId: "v-sock", isReady: true }));
+
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["viewer-unready"]({ data: undefined });
+    });
+
+    expect(useRoomStore.getState().viewers[0].isReady).toBe(true);
+  });
+});
+
+// ─── viewer-kicked ───────────────────────────────────────────────────────────
+
+describe("useRoomSocket — viewer-kicked", () => {
+  it("clears room and playback when the kicked viewer is the current socket", async () => {
+    const { socket, handlers } = makeMockSocket("self-sock");
+    mockUseSocket.mockReturnValue(socket);
+
+    const room = makeRoom();
+    useRoomStore.getState().setRoom(room, "", false);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["viewer-kicked"]({ data: { roomId: room._id, viewerSocketId: "self-sock" } });
+    });
+
+    expect(useRoomStore.getState().roomId).toBeNull();
+    expect(usePlaybackStore.getState().remoteURL).toBeNull();
+  });
+
+  it("removes the viewer when the kicked viewer is another socket", async () => {
+    useRoomStore.getState().addViewer(makeViewer({ socketId: "other-sock" }));
+
+    const { socket, handlers } = makeMockSocket("self-sock");
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["viewer-kicked"]({ data: { roomId: "room-abc", viewerSocketId: "other-sock" } });
+    });
+
+    expect(useRoomStore.getState().viewers).toHaveLength(0);
+  });
+
+  it("does not modify stores when data is missing", async () => {
+    useRoomStore.getState().addViewer(makeViewer({ socketId: "v-sock" }));
+
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["viewer-kicked"]({ data: undefined });
+    });
+
+    expect(useRoomStore.getState().viewers).toHaveLength(1);
+  });
+});
+
+// ─── host-changed ────────────────────────────────────────────────────────────
+
+describe("useRoomSocket — host-changed", () => {
+  it("uses joinedAt and isReady from the viewers store when the new host is an existing viewer", async () => {
+    useRoomStore
+      .getState()
+      .addViewer(makeViewer({ socketId: "new-host-sock", joinedAt: 5000, isReady: true }));
+
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["host-changed"]({
+        data: { newHost: { socketId: "new-host-sock", displayName: "New Host" } },
+      });
+    });
+
+    expect(useRoomStore.getState().host).toEqual({
+      socketId: "new-host-sock",
+      displayName: "New Host",
+      joinedAt: 5000,
+      isReady: true,
+    });
+  });
+
+  it("falls back to Date.now() and isReady: false when the new host is not in the viewers store", async () => {
+    jest.spyOn(Date, "now").mockReturnValue(99_999);
+
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["host-changed"]({
+        data: { newHost: { socketId: "unknown-sock", displayName: "Someone" } },
+      });
+    });
+
+    expect(useRoomStore.getState().host).toEqual({
+      socketId: "unknown-sock",
+      displayName: "Someone",
+      joinedAt: 99_999,
+      isReady: false,
+    });
+  });
+
+  it("does not modify host when data is missing", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["host-changed"]({ data: undefined });
+    });
+
+    expect(useRoomStore.getState().host).toBeNull();
+  });
+});
+
+// ─── receive-message ─────────────────────────────────────────────────────────
+
+describe("useRoomSocket — receive-message", () => {
+  it("adds the message to the store when data is present", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    const message = makeMessage();
+    await act(async () => {
+      handlers["receive-message"]({ data: { message } });
+    });
+
+    expect(useRoomStore.getState().messages).toEqual([message]);
+  });
+
+  it("does not modify messages when data is missing", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["receive-message"]({ data: undefined });
+    });
+
+    expect(useRoomStore.getState().messages).toHaveLength(0);
+  });
+});
+
+// ─── set-video-source ────────────────────────────────────────────────────────
+
+describe("useRoomSocket — set-video-source", () => {
+  it("sets the remote URL when data is present", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["set-video-source"]({
+        data: { remoteURL: "http://new-url.com/video.mp4", serverTime: 1234 },
+      });
+    });
+
+    expect(usePlaybackStore.getState().remoteURL).toBe("http://new-url.com/video.mp4");
+  });
+
+  it("does not modify remoteURL when data is missing", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["set-video-source"]({ data: undefined });
+    });
+
+    expect(usePlaybackStore.getState().remoteURL).toBeNull();
+  });
+});
+
+// ─── get-playback-info ───────────────────────────────────────────────────────
+
+describe("useRoomSocket — get-playback-info", () => {
+  it("sets full playback state when data is present", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    const playback = makePlayback();
+    await act(async () => {
+      handlers["get-playback-info"]({ data: { playback } });
+    });
+
+    expect(usePlaybackStore.getState()).toMatchObject(playback);
+  });
+
+  it("does not modify playback when data is missing", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["get-playback-info"]({ data: undefined });
+    });
+
+    expect(usePlaybackStore.getState().remoteURL).toBeNull();
+  });
+});
+
+// ─── play ────────────────────────────────────────────────────────────────────
+
+describe("useRoomSocket — play", () => {
+  it("sets isPlaying to true and updates currentTime when data is present", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["play"]({ data: { playbackTime: 30, serverTime: 1000 } });
+    });
+
+    expect(usePlaybackStore.getState().isPlaying).toBe(true);
+    expect(usePlaybackStore.getState().currentTime).toBe(30);
+  });
+
+  it("does not modify playback when data is missing", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["play"]({ data: undefined });
+    });
+
+    expect(usePlaybackStore.getState().isPlaying).toBe(false);
+    expect(usePlaybackStore.getState().currentTime).toBe(0);
+  });
+});
+
+// ─── pause ───────────────────────────────────────────────────────────────────
+
+describe("useRoomSocket — pause", () => {
+  it("sets isPlaying to false and updates currentTime when data is present", async () => {
+    usePlaybackStore.getState().setPlaying(true);
+    usePlaybackStore.getState().setCurrentTime(0);
+
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["pause"]({ data: { playbackTime: 15, serverTime: 2000 } });
+    });
+
+    expect(usePlaybackStore.getState().isPlaying).toBe(false);
+    expect(usePlaybackStore.getState().currentTime).toBe(15);
+  });
+
+  it("does not modify playback when data is missing", async () => {
+    usePlaybackStore.getState().setPlaying(true);
+    usePlaybackStore.getState().setCurrentTime(10);
+
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["pause"]({ data: undefined });
+    });
+
+    expect(usePlaybackStore.getState().isPlaying).toBe(true);
+    expect(usePlaybackStore.getState().currentTime).toBe(10);
+  });
+});
+
+// ─── seek ────────────────────────────────────────────────────────────────────
+
+describe("useRoomSocket — seek", () => {
+  it("updates currentTime when data is present", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["seek"]({ data: { playbackTime: 75, serverTime: 3000 } });
+    });
+
+    expect(usePlaybackStore.getState().currentTime).toBe(75);
+  });
+
+  it("does not modify currentTime when data is missing", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["seek"]({ data: undefined });
+    });
+
+    expect(usePlaybackStore.getState().currentTime).toBe(0);
+  });
+});
+
+// ─── error ───────────────────────────────────────────────────────────────────
+
+describe("useRoomSocket — error", () => {
+  it("sets error from response.error when present", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["error"]({ error: "Socket error occurred", data: undefined });
+    });
+
+    expect(useRoomStore.getState().error).toBe("Socket error occurred");
+  });
+
+  it("falls back to data.message when response.error is absent", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["error"]({ data: { message: "Something failed" } });
+    });
+
+    expect(useRoomStore.getState().error).toBe("Something failed");
+  });
+
+  it("uses the default message when both response.error and data.message are absent", async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+
+    await act(async () => {
+      handlers["error"]({ data: undefined });
+    });
+
+    expect(useRoomStore.getState().error).toBe("Something went wrong");
+  });
+});
