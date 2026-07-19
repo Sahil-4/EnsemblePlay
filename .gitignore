@@ -1,102 +1,114 @@
-# OSX
-.DS\_Store
-
-# Xcode
-build/
-\*.pbxuser
-!default.pbxuser
-\*.mode1v3
-!default.mode1v3
-\*.mode2v3
-!default.mode2v3
-\*.perspectivev3
-!default.perspectivev3
-xcuserdata
-\*.xccheckout
-\*.moved-aside
-DerivedData
-\*.hmap
-\*.ipa
-\*.xcuserstate
-\*\*/.xcode.env.local
-
-# Android / IntelliJ
-build/
-android/build/
-ios/build/
-.idea
-.gradle
-local.properties
-\*.iml
-\*.hprof
-.cxx/
-\*.keystore
-!debug.keystore
-.kotlin/
-
-# Node.js
-node\_modules/
-npm-debug.log
-yarn-error.log
-logs
-*.log
-npm-debug.log*
-yarn-debug.log\*
-pnpm-debug.log\*
-
-# TypeScript build
-dist
-
-# Environment variables
-.env
-\*.env.local
-*.env.*.local
-
-# Fastlane
-\*\*/fastlane/report.xml
-\*\*/fastlane/Preview\.html
-\*\*/fastlane/screenshots
-\*\*/fastlane/test\_output
-
-# Bundle artifact
-\*.jsbundle
-
-# Ruby / CocoaPods
-\*\*/Pods/
-vendor/bundle/
-
-# Temporary files created by Metro to check the health of the file watcher
-.metro-health-check\*
-
-# Testing
-coverage
-
-# Yarn
-.yarn/\*
+# dependencies
+node_modules/
+.pnp
+.pnp.*
+.yarn/*
 !.yarn/patches
 !.yarn/plugins
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
 
-# React Native / Expo
-.expo/
-\*.apk
-\*.aab
+# builds
+dist/
+build/
+out/
+output/
 
-# Watchman
+# react native — android
+.gradle/
+.kotlin/
+.cxx/
+local.properties
+*.keystore
+!debug.keystore
+*.jks
+*.iml
+*.hprof
+
+# react native — ios / cocoapods
+**/ios/Pods/
+**/vendor/bundle/
+.bundle/
+**/xcuserdata/
+*.xcuserstate
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+*.xccheckout
+*.moved-aside
+*.hmap
+DerivedData
+*.ipa
+**/.xcode.env.local
+
+# react native — metro
+.metro-health-check*
+*.jsbundle
 .watchmanconfig
 
-# VSCode
+# fastlane
+**/fastlane/report.xml
+**/fastlane/Preview.html
+**/fastlane/screenshots
+**/fastlane/test_output
+
+# next.js
+.next/
+
+# testing
+coverage/
+
+# uploads (multer runtime storage)
+uploads/
+
+# logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (.env.example and .env.test are intentionally tracked)
+.env
+.env.local
+.env.production
+.env.*.local
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+
+# vercel
+.vercel/
+
+# editor / OS
+.DS_Store
+Thumbs.db
 .vscode/
+.idea/
+*.swp
 
-# React Native bundler cache
-ensemble-play-frontend/.bundle/
-
-# Jest cache
-ensemble-play-frontend/jest-cache/
-ensemble-play-frontend/jest-stare/
-
-# Temporary / debug files
+# misc
+*.pem
+*.temp*
 *.tmp
 tmp/
+*.htpasswd
+*.tgz
+
+# lint cache
+.eslintcache
+
+# claude code
+.claude/
+.codex/
+
+# husky internal (auto-generated)
+.husky/_/
