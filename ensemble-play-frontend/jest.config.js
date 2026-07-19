@@ -1,10 +1,13 @@
 module.exports = {
-  preset: "react-native",
+  preset: "@react-native/jest-preset",
   testPathIgnorePatterns: ["/node_modules/", "/android/", "/ios/"],
   transformIgnorePatterns: [
     "node_modules/(?!((jest-)?react-native|@react-native(-community)?|@react-navigation|react-native-gesture-handler|react-native-reanimated|react-native-screens|react-native-safe-area-context)/)",
   ],
-  setupFiles: ["./node_modules/react-native-gesture-handler/jestSetup.js"],
+  setupFiles: [
+    "./node_modules/react-native-gesture-handler/jestSetup.js",
+    "./jest.setup.js",
+  ],
   collectCoverageFrom: [
     "src/**/*.{ts,tsx}",
     "!src/**/*.d.ts",
