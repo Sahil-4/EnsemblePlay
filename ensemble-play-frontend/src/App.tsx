@@ -1,5 +1,6 @@
 import { StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import Toast from "react-native-toast-message";
 
 import AppNavigator from "./navigation/AppNavigator.tsx";
 import { SocketProvider } from "./context/SocketContext.tsx";
@@ -14,6 +15,7 @@ function App() {
       <SocketProvider>
         <AppNavigator />
       </SocketProvider>
+      <Toast />
     </GestureHandlerRootView>
   );
 }
