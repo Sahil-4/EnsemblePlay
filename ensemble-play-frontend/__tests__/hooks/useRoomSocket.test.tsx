@@ -28,11 +28,11 @@ type MockSocket = {
 
 const makeMockSocket = (
   id = "test-socket-id",
-): { socket: MockSocket; handlers: Record<string, (payload: any) => void> } => {
-  const handlers: Record<string, (payload: any) => void> = {};
+): { socket: MockSocket; handlers: Record<string, (payload: unknown) => void> } => {
+  const handlers: Record<string, (payload: unknown) => void> = {};
   const socket: MockSocket = {
     id,
-    on: jest.fn((event: string, handler: (payload: any) => void) => {
+    on: jest.fn((event: string, handler: (payload: unknown) => void) => {
       handlers[event] = handler;
     }),
     off: jest.fn(),
@@ -156,13 +156,14 @@ describe("useRoomSocket — event handler registration", () => {
 
     const { unmount } = await renderHook(() => useRoomSocket("room-abc"));
 
-    const onHandlers = new Map<string, Function>(
-      socket.on.mock.calls.map(([event, handler]: [string, Function]) => [event, handler]),
+    type Handler = (...args: unknown[]) => void;
+    const onHandlers = new Map<string, Handler>(
+      socket.on.mock.calls.map(([event, handler]: [string, Handler]) => [event, handler]),
     );
 
     await unmount();
 
-    for (const [event, handler] of socket.off.mock.calls as [string, Function][]) {
+    for (const [event, handler] of socket.off.mock.calls as [string, Handler][]) {
       expect(onHandlers.get(event)).toBe(handler);
     }
   });

@@ -13,5 +13,5 @@ module.exports = {
     "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_" }],
     "@typescript-eslint/no-var-requires": "off",
   },
-  ignorePatterns: ["node_modules/", "android/", "ios/", ".bundle/"],
+  ignorePatterns: ["node_modules/", "android/", "ios/", ".bundle/", "coverage/"],
 };
