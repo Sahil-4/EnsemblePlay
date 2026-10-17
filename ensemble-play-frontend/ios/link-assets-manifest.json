@@ -1,0 +1,17 @@
+{
+  "migIndex": 1,
+  "data": [
+    {
+      "path": "src/assets/fonts/BricolageGrotesque.ttf",
+      "sha1": "bc516156c600dbc43c14a919c9dbebe6539dddc3"
+    },
+    {
+      "path": "src/assets/fonts/Geist.ttf",
+      "sha1": "39129deac91f36d4f86c837d815f09b931046f7f"
+    },
+    {
+      "path": "src/assets/fonts/GeistMono.ttf",
+      "sha1": "e258832b6616819e0766b7e783899a361d29151e"
+    }
+  ]
+}
