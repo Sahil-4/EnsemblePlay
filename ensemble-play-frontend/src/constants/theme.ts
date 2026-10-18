@@ -38,7 +38,40 @@ const colors = {
 
   // Brand gradient
   gradient: ["#8B5CF6", "#FF4D8D"],
+
+  // Avatar palette — 2-stop gradient per index, cycled by name hash
+  avatars: [
+    ["#FF6B9D", "#C44569"],
+    ["#FFA94D", "#E8590C"],
+    ["#FFD93D", "#F59F00"],
+    ["#69DB7C", "#2F9E44"],
+    ["#4DABF7", "#1971C2"],
+    ["#9775FA", "#6741D9"],
+    ["#FF8787", "#C92A2A"],
+    ["#63E6BE", "#0CA678"],
+  ],
+
+  // Destructive accent — distinct from `error`/`secondary`, used by danger buttons & overlays
+  danger: "#FF6B85",
+  dangerBg: "rgba(255, 77, 109, 0.12)",
+
+  // Brand-tinted text (chips, link icons)
+  brand: "#C7B3FF",
+
+  // Reaction icon colors
+  reactionFire: "#FFA94D",
+  reactionLaugh: "#FFD93D",
 };
+
+// Returns `hex` as an rgba() string at the given alpha — for opacity variants of
+// existing tokens (e.g. a soft ring around `colors.primary`), not for inventing new colors.
+function withAlpha(hex: string, alpha: number): string {
+  const normalized = hex.replace("#", "");
+  const r = parseInt(normalized.substring(0, 2), 16);
+  const g = parseInt(normalized.substring(2, 4), 16);
+  const b = parseInt(normalized.substring(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
 const fontSize = {
   base: 16,
@@ -69,4 +102,4 @@ const fonts = {
   mono: "GeistMono",
 };
 
-export { colors, fontSize, spacing, shadow, fonts };
+export { colors, fontSize, spacing, shadow, fonts, withAlpha };
