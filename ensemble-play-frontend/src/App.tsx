@@ -4,18 +4,34 @@ import Toast from "react-native-toast-message";
 
 import AppNavigator from "./navigation/AppNavigator.tsx";
 import { SocketProvider } from "./context/SocketContext.tsx";
+import PrimitiveGallery from "./dev/PrimitiveGallery.tsx";
+import toastConfig from "./components/Toast/toastConfig.tsx";
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
 });
 
+// TEMPORARY Phase 1 verification harness (ui-redesign-plan-27-08.md §10/§9.3):
+// flip to false (or delete this block + the PrimitiveGallery import) once
+// Phase 2's navigation restructure lands and primitives compose into real screens.
+const SHOW_PRIMITIVE_GALLERY = __DEV__ && true;
+
 function App() {
+  if (SHOW_PRIMITIVE_GALLERY) {
+    return (
+      <GestureHandlerRootView style={styles.root}>
+        <PrimitiveGallery />
+        <Toast config={toastConfig} />
+      </GestureHandlerRootView>
+    );
+  }
+
   return (
     <GestureHandlerRootView style={styles.root}>
       <SocketProvider>
         <AppNavigator />
       </SocketProvider>
-      <Toast />
+      <Toast config={toastConfig} />
     </GestureHandlerRootView>
   );
 }
