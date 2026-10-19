@@ -11,10 +11,11 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
 });
 
-// TEMPORARY Phase 1 verification harness (ui-redesign-plan-27-08.md §10/§9.3):
-// flip to false (or delete this block + the PrimitiveGallery import) once
-// Phase 2's navigation restructure lands and primitives compose into real screens.
-const SHOW_PRIMITIVE_GALLERY = __DEV__ && true;
+// TEMPORARY Phase 1 verification harness (ui-redesign-plan-27-08.md §10/§9.3).
+// Flipped off now that Phase 2's navigation restructure has landed — flip back
+// to true (or delete this block + the PrimitiveGallery import) if the primitive
+// gallery needs re-checking before primitives are fully composed into real screens.
+const SHOW_PRIMITIVE_GALLERY = __DEV__ && false;
 
 function App() {
   if (SHOW_PRIMITIVE_GALLERY) {
