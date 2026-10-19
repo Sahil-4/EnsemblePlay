@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { useShallow } from "zustand/react/shallow";
 
 import { RootStackParamList } from "../navigation/types.ts";
 import { useSocket } from "@hooks/useSocket.ts";
@@ -15,20 +16,24 @@ const Room = ({ route }: RoomScreenProps) => {
   const socket = useSocket();
 
   const clearRoom = useRoomStore((state) => state.clearRoom);
-  const { isHost, viewers, messages, error, expiresAt } = useRoomStore((state) => ({
-    isHost: state.isHost,
-    viewers: state.viewers,
-    messages: state.messages,
-    error: state.error,
-    expiresAt: state.expiresAt,
-  }));
+  const { isHost, viewers, messages, error, expiresAt } = useRoomStore(
+    useShallow((state) => ({
+      isHost: state.isHost,
+      viewers: state.viewers,
+      messages: state.messages,
+      error: state.error,
+      expiresAt: state.expiresAt,
+    }))
+  );
 
   const clearPlayback = usePlaybackStore((state) => state.clearPlayback);
-  const { remoteURL, isPlaying, currentTime } = usePlaybackStore((state) => ({
-    remoteURL: state.remoteURL,
-    isPlaying: state.isPlaying,
-    currentTime: state.currentTime,
-  }));
+  const { remoteURL, isPlaying, currentTime } = usePlaybackStore(
+    useShallow((state) => ({
+      remoteURL: state.remoteURL,
+      isPlaying: state.isPlaying,
+      currentTime: state.currentTime,
+    }))
+  );
 
   useRoomSocket(roomId);
 
