@@ -7,9 +7,11 @@ type AvatarProps = {
   name?: string;
   size?: number;
   ring?: boolean;
+  ringColor?: string;
   online?: boolean;
   host?: boolean;
   paletteIdx?: number;
+  decorative?: boolean;
 };
 
 function hashName(name: string): number {
@@ -26,9 +28,11 @@ function Avatar({
   name = "?",
   size = 36,
   ring = false,
+  ringColor = colors.secondary,
   online = false,
   host = false,
   paletteIdx,
+  decorative = false,
 }: AvatarProps) {
   const idx = paletteIdx !== undefined ? paletteIdx : hashName(name) % colors.avatars.length;
   const [c1, c2] = colors.avatars[idx];
@@ -37,7 +41,7 @@ function Avatar({
   const circle = (
     <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2 }]}>
       <GradientFill colors={[c1, c2]} borderRadius={size / 2} />
-      <Text style={[styles.initial, { fontSize: size * 0.42 }]}>{initial}</Text>
+      {!decorative && <Text style={[styles.initial, { fontSize: size * 0.42 }]}>{initial}</Text>}
     </View>
   );
 
@@ -45,7 +49,11 @@ function Avatar({
     <View style={{ width: size, height: size }}>
       {ring ? (
         <View
-          style={[styles.ring, { width: size + 8, height: size + 8, borderRadius: (size + 8) / 2 }]}
+          style={[
+            styles.ring,
+            { width: size + 8, height: size + 8, borderRadius: (size + 8) / 2 },
+            { backgroundColor: ringColor },
+          ]}
         >
           <View
             style={[
@@ -100,7 +108,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: -4,
     top: -4,
-    backgroundColor: colors.secondary,
     alignItems: "center",
     justifyContent: "center",
   },
