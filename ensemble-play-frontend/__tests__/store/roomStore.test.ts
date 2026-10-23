@@ -118,6 +118,29 @@ describe("roomStore — setRoom", () => {
   });
 });
 
+describe("roomStore — setLocalDisplayName", () => {
+  it("sets displayName directly, independent of setRoom", () => {
+    useRoomStore.getState().setLocalDisplayName("Jordan");
+    expect(useRoomStore.getState().displayName).toBe("Jordan");
+  });
+
+  it("overwrites a previously set displayName", () => {
+    useRoomStore.getState().setLocalDisplayName("Jordan");
+    useRoomStore.getState().setLocalDisplayName("Alex");
+    expect(useRoomStore.getState().displayName).toBe("Alex");
+  });
+
+  it("does not affect any other field", () => {
+    useRoomStore.getState().setRoom(mockRoom(), "Alice", true);
+    useRoomStore.getState().setLocalDisplayName("Bob");
+
+    const state = useRoomStore.getState();
+    expect(state.displayName).toBe("Bob");
+    expect(state.roomId).toBe("room-abc");
+    expect(state.isHost).toBe(true);
+  });
+});
+
 describe("roomStore — viewer actions", () => {
   it("addViewer appends to the viewers list", () => {
     useRoomStore.getState().setRoom(mockRoom(), "Alice", true);

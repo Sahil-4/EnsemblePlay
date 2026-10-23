@@ -13,6 +13,7 @@ type RoomStore = {
   expiresAt: number | null;
   hasPassword: boolean;
   setRoom: (room: RoomData, localDisplayName: string, isHost: boolean) => void;
+  setLocalDisplayName: (name: string) => void;
   addViewer: (viewer: ViewerData) => void;
   removeViewer: (socketId: string) => void;
   setViewerReady: (socketId: string, ready: boolean) => void;
@@ -50,6 +51,11 @@ export const useRoomStore = create<RoomStore>((set) => ({
       expiresAt: room.expiresAt,
       hasPassword: room.hasPassword,
     }),
+
+  // Seeds `displayName` ahead of a `create-room`/`join-room` emit, since the
+  // `room-created`/`room-join-success` handlers in useRoomSocket read this field
+  // back out of the store rather than taking it as an event argument.
+  setLocalDisplayName: (name: string) => set({ displayName: name }),
 
   addViewer: (viewer: ViewerData) => set((state) => ({ viewers: [...state.viewers, viewer] })),
 
