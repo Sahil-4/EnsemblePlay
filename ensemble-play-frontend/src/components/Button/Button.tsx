@@ -11,7 +11,7 @@ import {
 import { colors, fonts, withAlpha } from "@constants/theme.ts";
 import GradientFill from "../GradientFill/GradientFill.tsx";
 
-type ButtonVariant = "primary" | "ghost" | "soft" | "danger";
+type ButtonVariant = "primary" | "ghost" | "soft" | "danger" | "light";
 
 type ButtonProps = {
   children: ReactNode;
@@ -26,7 +26,10 @@ type ButtonProps = {
 };
 
 // Ported from components.jsx's Button — primary (gradient fill), ghost (outlined),
-// soft (tinted gradient), and danger variants.
+// soft (tinted gradient), and danger variants. `light` (Phase 4, Home's hero
+// card) is additive — a white pill with dark label, for buttons that sit on
+// top of the brand gradient instead of on a flat surface; both colors reuse
+// existing tokens (colors.text as the fill, colors.surface as the label).
 function Button({
   children,
   variant = "primary",
@@ -58,6 +61,7 @@ function Button({
         },
         variant === "ghost" && styles.ghost,
         variant === "danger" && styles.danger,
+        variant === "light" && styles.light,
         style,
       ]}
     >
@@ -79,7 +83,11 @@ function Button({
         style={[
           styles.label,
           small ? styles.labelSmall : styles.labelLarge,
-          variant === "danger" ? styles.dangerLabel : styles.lightLabel,
+          variant === "danger"
+            ? styles.dangerLabel
+            : variant === "light"
+              ? styles.darkLabel
+              : styles.lightLabel,
         ]}
       >
         {children}
@@ -107,6 +115,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.dangerBg,
   },
+  light: {
+    backgroundColor: colors.text,
+  },
   softWrap: {
     overflow: "hidden",
   },
@@ -132,6 +143,9 @@ const styles = StyleSheet.create({
   },
   dangerLabel: {
     color: colors.danger,
+  },
+  darkLabel: {
+    color: colors.surface,
   },
 });
 
