@@ -21,6 +21,7 @@ export function useRoomSocket(roomId: string | null): void {
   const setRemoteURL = usePlaybackStore((state) => state.setRemoteURL);
   const setPlaying = usePlaybackStore((state) => state.setPlaying);
   const setCurrentTime = usePlaybackStore((state) => state.setCurrentTime);
+  const setLastSynced = usePlaybackStore((state) => state.setLastSynced);
   const clearPlayback = usePlaybackStore((state) => state.clearPlayback);
 
   useEffect(() => {
@@ -123,17 +124,20 @@ export function useRoomSocket(roomId: string | null): void {
       if (!response.data) return;
       setPlaying(true);
       setCurrentTime(response.data.playbackTime);
+      setLastSynced(Date.now());
     };
 
     const handlePause: Parameters<typeof socket.on<"pause">>[1] = (response) => {
       if (!response.data) return;
       setPlaying(false);
       setCurrentTime(response.data.playbackTime);
+      setLastSynced(Date.now());
     };
 
     const handleSeek: Parameters<typeof socket.on<"seek">>[1] = (response) => {
       if (!response.data) return;
       setCurrentTime(response.data.playbackTime);
+      setLastSynced(Date.now());
     };
 
     const handleError: Parameters<typeof socket.on<"error">>[1] = (response) => {
@@ -193,6 +197,7 @@ export function useRoomSocket(roomId: string | null): void {
     setRemoteURL,
     setPlaying,
     setCurrentTime,
+    setLastSynced,
     clearPlayback,
   ]);
 }

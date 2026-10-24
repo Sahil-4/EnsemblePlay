@@ -1,30 +1,66 @@
+import { Ref } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Defs, Pattern, Rect } from "react-native-svg";
-import { colors, fonts } from "@constants/theme.ts";
+import Video, { OnLoadData, OnProgressData, OnVideoErrorData, VideoRef } from "react-native-video";
+import { colors, fonts, withAlpha } from "@constants/theme.ts";
 import Icon from "../Icon/Icon.tsx";
+import Chip from "../Chip/Chip.tsx";
 
-// Only the "empty" state exists yet (screens-2.jsx's VideoBlock, lines 105-151).
-// The "playing" state (fake film-scene gradient, live progress bar) belongs to
-// Room's real rebuild (Phase 8) — this type is a union of one today so a
-// second state can be added additively later, same pattern as Button's
-// `light` variant and Chip's `onPress`.
-type VideoBlockState = "empty";
+// "empty" (screens-2.jsx's VideoBlock) was the only state through Phase 6.
+// Phase 8a adds the real player states from rn-room.jsx's VideoArea —
+// additive, same pattern as Button's `light` variant and Chip's `onPress`.
+type VideoBlockState = "empty" | "loading" | "playing" | "paused" | "error";
 
 type VideoBlockProps = {
   state: VideoBlockState;
+  isHost?: boolean;
+  remoteURL?: string | null;
+  paused?: boolean;
+  videoRef?: Ref<VideoRef>;
+  onLoad?: (data: OnLoadData) => void;
+  onProgress?: (data: OnProgressData) => void;
+  onError?: (data: OnVideoErrorData) => void;
+  watchingCount?: number;
 };
 
-// Ported from screens-2.jsx's VideoBlock — diagonal-stripe placeholder behind
-// a centered play-icon circle and caption. The source's literal pure-black
-// container background has no theme.ts equivalent; reused `colors.background`
-// (already the app's darkest token) instead of inventing a new hex value,
-// same call Splash made for its own backdrop in Phase 3.
-function VideoBlock({ state }: VideoBlockProps) {
-  const isEmpty = state === "empty";
+// Ported from screens-2.jsx's VideoBlock ("empty") and rn-room.jsx's
+// VideoArea (the other four states) — the mockup actually has two visually
+// distinct components for this; unified into one here since Room.tsx (Phase
+// 8a) and SetSource.tsx (Phase 6) both just need "a video preview box", and
+// the brief asked to extend this one rather than add a second.
+//
+// Dropped/simplified from rn-room.jsx (flagged, not silent):
+// - The "SYNCING · SAM SEEKED" flash indicator — the play/pause/seek
+//   broadcast payloads don't name who triggered them, so there's no real
+//   data for the attribution; not built, not substituted with a generic
+//   unattributed flash either. Room.tsx's own doc comment repeats this.
+// - The "loading" state's spinning ring (`animation: ep-spin ... infinite`)
+//   is a static ring here, not rotating — a continuously-looping
+//   `Animated.loop` breaks `uiautomator dump`'s idle-wait used for every
+//   on-device check in this project (Phase 5's lessons-log entry on
+//   `JoinRoom`'s code-input cursor). Still reads as a loading glyph without
+//   the animation.
+// - The empty state keeps Phase 6's existing icon-circle treatment (not
+//   rn-room.jsx's rounded-square icon tile + separate "No video source set"
+//   title line) — the brief's own instruction only asked for the caption to
+//   become host-conditional, not a re-skin of the whole empty state.
+function VideoBlock({
+  state,
+  isHost,
+  remoteURL,
+  paused,
+  videoRef,
+  onLoad,
+  onProgress,
+  onError,
+  watchingCount,
+}: VideoBlockProps) {
+  const showVideo =
+    (state === "loading" || state === "playing" || state === "paused") && !!remoteURL;
 
   return (
     <View style={styles.container}>
-      {isEmpty && (
+      {state === "empty" && (
         <Svg style={StyleSheet.absoluteFill}>
           <Defs>
             <Pattern
@@ -42,12 +78,61 @@ function VideoBlock({ state }: VideoBlockProps) {
         </Svg>
       )}
 
-      {isEmpty && (
-        <View style={[StyleSheet.absoluteFill, styles.emptyState]}>
+      {showVideo && (
+        <Video
+          ref={videoRef}
+          source={{ uri: remoteURL as string }}
+          paused={paused}
+          controls={false}
+          resizeMode="contain"
+          style={StyleSheet.absoluteFill}
+          onLoad={onLoad}
+          onProgress={onProgress}
+          onError={onError}
+        />
+      )}
+
+      {state === "empty" && (
+        <View style={[StyleSheet.absoluteFill, styles.centerState]}>
           <View style={styles.playCircle}>
             <Icon name="play" size={24} color={colors.text2} />
           </View>
-          <Text style={styles.emptyText}>No source yet — pick a video below</Text>
+          <Text style={styles.emptyText}>
+            {isHost
+              ? "Paste a URL below to start the show"
+              : "Waiting for the host to pick something"}
+          </Text>
+        </View>
+      )}
+
+      {state === "loading" && (
+        <View style={[StyleSheet.absoluteFill, styles.centerState, styles.loadingBackdrop]}>
+          <View style={styles.spinnerRing} />
+          <Text style={styles.loadingText}>Buffering…</Text>
+        </View>
+      )}
+
+      {state === "error" && (
+        <View style={[StyleSheet.absoluteFill, styles.centerState, styles.loadingBackdrop]}>
+          <Icon name="alert" size={34} color={colors.danger} />
+          <Text style={styles.errorTitle}>Could not load video</Text>
+          <Text style={styles.errorSubtitle}>The source URL may be broken or unsupported</Text>
+        </View>
+      )}
+
+      {state === "paused" && (
+        <View style={[StyleSheet.absoluteFill, styles.centerState]}>
+          <View style={styles.pausedCircle}>
+            <Icon name="play" size={28} color={colors.text} />
+          </View>
+        </View>
+      )}
+
+      {state === "playing" && watchingCount !== undefined && (
+        <View style={styles.liveBadge}>
+          <Chip tone="live" icon={<View style={styles.liveDot} />}>
+            LIVE · {watchingCount} watching
+          </Chip>
         </View>
       )}
     </View>
@@ -61,10 +146,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     overflow: "hidden",
   },
-  emptyState: {
+  centerState: {
     alignItems: "center",
     justifyContent: "center",
     gap: 10,
+  },
+  loadingBackdrop: {
+    backgroundColor: colors.background,
   },
   playCircle: {
     width: 56,
@@ -80,6 +168,54 @@ const styles = StyleSheet.create({
     fontFamily: fonts.body,
     fontSize: 13,
     color: colors.text3,
+    textAlign: "center",
+    paddingHorizontal: 24,
+  },
+  spinnerRing: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    borderWidth: 3,
+    borderColor: colors.surface3,
+    borderTopColor: colors.secondary,
+  },
+  loadingText: {
+    fontFamily: fonts.body,
+    fontSize: 13,
+    color: colors.text2,
+  },
+  errorTitle: {
+    fontFamily: fonts.display,
+    fontSize: 15,
+    color: colors.text,
+  },
+  errorSubtitle: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    color: colors.text3,
+    textAlign: "center",
+    paddingHorizontal: 24,
+  },
+  pausedCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: withAlpha(colors.background, 0.5),
+    borderWidth: 1,
+    borderColor: withAlpha(colors.text, 0.15),
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  liveBadge: {
+    position: "absolute",
+    left: 12,
+    top: 12,
+  },
+  liveDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.live,
   },
 });
 

@@ -14,31 +14,9 @@ import Icon from "@components/Icon/Icon.tsx";
 import Avatar from "@components/Avatar/Avatar.tsx";
 import { useSocket } from "@hooks/useSocket.ts";
 import { useRoomStore } from "@store/roomStore.ts";
+import { isPlayableUrl } from "../lib/isPlayableUrl.ts";
 
 type SetSourceScreenProps = NativeStackScreenProps<RootStackParamList, "SetSource">;
-
-// Syntactic-only check: a non-empty, well-formed http(s) URL. This is
-// deliberately not a "can this actually be played" check — nothing in this
-// app can determine format/codec/duration without fetching and probing the
-// file, which is out of scope. See the "Valid link" row below, which claims
-// exactly this and nothing more (plan §9.6).
-//
-// Explicit whitespace rejection: Hermes's `URL` (unlike Node's, which this
-// logic was first checked against) doesn't reject embedded spaces — on-device
-// review caught IME autocorrect inserting spaces after periods while typing
-// (e.g. "https://files. example. com/movie. mp4"), and `new URL()` let it
-// through silently on-device. Don't rely on the platform URL constructor's
-// strictness for this; check for whitespace directly first.
-function isPlayableUrl(value: string): boolean {
-  const trimmed = value.trim();
-  if (!trimmed || /\s/.test(trimmed)) return false;
-  try {
-    const url = new URL(trimmed);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
 
 // Ported from screens-2.jsx's ScreenSetSource — host-only "pick a video"
 // screen shown right after room creation. Paste-URL tab is fully functional;
@@ -60,11 +38,12 @@ function SetSource({ route, navigation }: SetSourceScreenProps) {
   const { roomId } = route.params;
   const socket = useSocket();
 
-  const { viewers, host, displayName } = useRoomStore(
+  const { viewers, host, displayName, isHost } = useRoomStore(
     useShallow((state) => ({
       viewers: state.viewers,
       host: state.host,
       displayName: state.displayName,
+      isHost: state.isHost,
     }))
   );
 
@@ -123,7 +102,7 @@ function SetSource({ route, navigation }: SetSourceScreenProps) {
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <AppBar title="Set source" subtitle={subtitle} back onBackPress={() => navigation.goBack()} />
-      <VideoBlock state="empty" />
+      <VideoBlock state="empty" isHost={isHost} />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <SegmentedControl
