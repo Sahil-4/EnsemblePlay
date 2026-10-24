@@ -40,10 +40,18 @@ const Room = ({ route }: RoomScreenProps) => {
   useEffect(() => {
     if (!socket) return;
 
-    if (actionType === "create") {
-      socket.emit("create-room", { displayName });
-    } else {
-      socket.emit("join-room", { roomId, displayName });
+    // Home (via SetSource) already creates/joins the room before navigating
+    // here, so roomStore already holds it by the time this screen mounts —
+    // re-emitting would silently create/join a duplicate. Only emit when the
+    // store doesn't already reflect this room (e.g. the deep-link/direct-nav
+    // path, which never went through create/join first).
+    const alreadyHaveThisRoom = useRoomStore.getState().roomId === roomId;
+    if (!alreadyHaveThisRoom) {
+      if (actionType === "create") {
+        socket.emit("create-room", { displayName });
+      } else {
+        socket.emit("join-room", { roomId, displayName });
+      }
     }
 
     return () => {
