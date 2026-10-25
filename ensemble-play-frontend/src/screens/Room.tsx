@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  BackHandler,
   GestureResponderEvent,
   Pressable,
   ScrollView,
@@ -32,6 +33,7 @@ import { useRoomSocket } from "@hooks/useRoomSocket.ts";
 import { useRoomStore } from "@store/roomStore.ts";
 import { usePlaybackStore } from "@store/playbackStore.ts";
 import { isPlayableUrl } from "../lib/isPlayableUrl.ts";
+import { getPersistedDisplayName } from "../lib/profileStorage.ts";
 
 const MAX_MESSAGE_LEN = 500;
 
@@ -527,8 +529,28 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
 
   useRoomSocket(roomId);
 
+  // Real bug found on-device (Phase 10a): `ensembleplay://room/:roomId` deep
+  // links only parse `roomId` (confirmed in AppNavigator.tsx's linking
+  // config) — `displayName`/`actionType` are always undefined on that path.
+  // Emitting `join-room` with no `displayName` left the viewer on a
+  // permanently empty, never-joined screen with no error and no explanation
+  // (confirmed: no `viewer joined room` line on the backend at all). Falls
+  // back to the persisted profile name for exactly this path; every other
+  // entry into `Room` (SetSource/SyncStatus) already supplies a real
+  // `route.params.displayName`, so this never overrides those.
+  const [resolvedDisplayName, setResolvedDisplayName] = useState<string | null>(
+    displayName?.trim() ? displayName : null
+  );
+
   useEffect(() => {
-    if (!socket) return;
+    if (resolvedDisplayName) return;
+    getPersistedDisplayName().then((name) => {
+      if (name) setResolvedDisplayName(name);
+    });
+  }, [resolvedDisplayName]);
+
+  useEffect(() => {
+    if (!socket || !resolvedDisplayName) return;
 
     // Home (via SetSource) already creates/joins the room before navigating
     // here, so roomStore already holds it by the time this screen mounts —
@@ -538,9 +560,9 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
     const alreadyHaveThisRoom = useRoomStore.getState().roomId === roomId;
     if (!alreadyHaveThisRoom) {
       if (actionType === "create") {
-        socket.emit("create-room", { displayName });
+        socket.emit("create-room", { displayName: resolvedDisplayName });
       } else {
-        socket.emit("join-room", { roomId, displayName });
+        socket.emit("join-room", { roomId, displayName: resolvedDisplayName });
       }
     }
 
@@ -548,7 +570,7 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
       clearRoom();
       clearPlayback();
     };
-  }, [socket, actionType, roomId, displayName, clearRoom, clearPlayback]);
+  }, [socket, actionType, roomId, resolvedDisplayName, clearRoom, clearPlayback]);
 
   // Local player readiness, independent of playbackStore — the store holds
   // server-synced state; the player's own load/error status is local-only.
@@ -632,7 +654,14 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
   const bypassRemoveRef = useRef(false);
   const exitToHome = () => {
     bypassRemoveRef.current = true;
-    navigation.popToTop();
+    // Real bug found on-device (Phase 10a): `popToTop()` throws "action not
+    // handled by any navigator" when `Room` is the only screen in the stack
+    // — exactly what a deep-link cold start (`ensembleplay://room/:roomId`)
+    // produces, since there's no `Home` beneath it to pop to. `reset()`
+    // replaces the whole stack unconditionally, so it works the same whether
+    // `Room` was reached via SetSource/SyncStatus (deep stack) or a deep
+    // link (stack of one).
+    navigation.reset({ index: 0, routes: [{ name: "Home" }] });
   };
 
   const [exitConfirmVisible, setExitConfirmVisible] = useState(false);
@@ -673,6 +702,24 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
     });
     return unsubscribe;
   }, [navigation]);
+
+  // Real bug found in review (Phase 10a addendum): `beforeRemove` only fires
+  // when the navigator actually attempts to remove/pop a screen. When `Room`
+  // is reached via the deep link with nothing else in the stack (a cold
+  // start straight into `Room`), Android's hardware back has nothing to pop
+  // — it falls through to the OS default (backgrounds the app) without the
+  // navigator ever attempting a removal, so `beforeRemove` never fires and
+  // the confirm sheet gets silently bypassed. This is additive, not a
+  // replacement: `beforeRemove` still covers iOS swipe-back and any
+  // programmatic back action, which `BackHandler` doesn't see at all.
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (bypassRemoveRef.current) return false;
+      setExitConfirmVisible(true);
+      return true;
+    });
+    return () => subscription.remove();
+  }, []);
 
   useEffect(() => {
     if (!error) return;
