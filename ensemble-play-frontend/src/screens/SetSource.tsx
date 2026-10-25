@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useShallow } from "zustand/react/shallow";
@@ -52,7 +52,27 @@ function SetSource({ route, navigation }: SetSourceScreenProps) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const othersCount = Math.max(0, viewers.length - 1);
+  // Defensive hardening, not a fix for an observed bug here: Phase 8b found
+  // (and root-caused) `roomStore.viewers`/`messages` ending up with duplicate
+  // entries when more than one `useRoomSocket` instance is simultaneously
+  // mounted (screens don't unmount just because you've navigated past them).
+  // Not currently reachable from this screen in the live nav graph — while
+  // on SetSource, only Home's listener is mounted, and a second listener
+  // only exists once you're on Room, by which point you're past this screen
+  // — but applying the same one-`useMemo` fix removes the risk permanently
+  // rather than leaving it to resurface if the navigation structure changes.
+  const uniqueViewers = useMemo(() => {
+    const seen = new Set<string>();
+    const result: typeof viewers = [];
+    for (const viewer of viewers) {
+      if (seen.has(viewer.socketId)) continue;
+      seen.add(viewer.socketId);
+      result.push(viewer);
+    }
+    return result;
+  }, [viewers]);
+
+  const othersCount = Math.max(0, uniqueViewers.length - 1);
   const subtitle = `Room ${roomId} · ${othersCount > 0 ? `${othersCount} waiting` : "just you so far"}`;
 
   const urlValid = isPlayableUrl(url);
@@ -147,7 +167,7 @@ function SetSource({ route, navigation }: SetSourceScreenProps) {
           <Text style={styles.sectionLabel}>Already in the room</Text>
           <View style={styles.viewersRow}>
             <View style={styles.avatarStack}>
-              {viewers.map((viewer, i) => (
+              {uniqueViewers.map((viewer, i) => (
                 <View key={viewer.socketId} style={i > 0 && styles.avatarOverlap}>
                   <Avatar
                     name={viewer.displayName}
