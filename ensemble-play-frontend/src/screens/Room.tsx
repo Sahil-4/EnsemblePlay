@@ -1,5 +1,13 @@
-import { useEffect, useRef, useState } from "react";
-import { GestureResponderEvent, Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  GestureResponderEvent,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useShallow } from "zustand/react/shallow";
@@ -8,17 +16,22 @@ import Toast from "react-native-toast-message";
 import type { OnLoadData, OnProgressData, VideoRef } from "react-native-video";
 
 import { RootStackParamList } from "../navigation/types.ts";
-import { colors, fonts } from "@constants/theme.ts";
+import { colors, fonts, withAlpha } from "@constants/theme.ts";
+import type { MessageData, ViewerData } from "../types/socket.types.ts";
 import VideoBlock from "@components/VideoBlock/VideoBlock.tsx";
 import GradientFill from "@components/GradientFill/GradientFill.tsx";
 import Icon from "@components/Icon/Icon.tsx";
 import Field from "@components/Field/Field.tsx";
 import Button from "@components/Button/Button.tsx";
+import Avatar from "@components/Avatar/Avatar.tsx";
+import Chip from "@components/Chip/Chip.tsx";
 import { useSocket } from "@hooks/useSocket.ts";
 import { useRoomSocket } from "@hooks/useRoomSocket.ts";
 import { useRoomStore } from "@store/roomStore.ts";
 import { usePlaybackStore } from "@store/playbackStore.ts";
 import { isPlayableUrl } from "../lib/isPlayableUrl.ts";
+
+const MAX_MESSAGE_LEN = 500;
 
 type RoomScreenProps = NativeStackScreenProps<RootStackParamList, "Room">;
 
@@ -36,6 +49,11 @@ function formatExpiryRemaining(expiresAt: number | null): string {
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
   return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+}
+
+function formatMessageTime(timestamp: number): string {
+  const date = new Date(timestamp);
+  return `${date.getHours().toString().padStart(2, "0")}:${date.getMinutes().toString().padStart(2, "0")}`;
 }
 
 type RoomTopBarProps = {
@@ -191,9 +209,244 @@ function HostUrlBar({ currentURL, onSubmit }: HostUrlBarProps) {
   );
 }
 
+type PanelTab = "viewers" | "chat";
+
+type PanelTabsProps = {
+  active: PanelTab;
+  viewersCount: number;
+  unreadCount: number;
+  onChange: (tab: PanelTab) => void;
+};
+
+// Ported from rn-room.jsx's PanelTabs — an underline-style switcher, distinct
+// from `SegmentedControl`'s pill style (that component's own doc comment
+// already flags Room's tabs as a different visual, not a literal reuse).
+function PanelTabs({ active, viewersCount, unreadCount, onChange }: PanelTabsProps) {
+  const viewersActive = active === "viewers";
+  const chatActive = active === "chat";
+
+  return (
+    <View style={styles.panelTabs}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Viewers"
+        accessibilityHint="Shows everyone in this room"
+        accessibilityState={{ selected: viewersActive }}
+        onPress={() => onChange("viewers")}
+        style={styles.panelTab}
+      >
+        <Icon name="users" size={18} color={viewersActive ? colors.text : colors.text3} />
+        <Text style={[styles.panelTabLabel, viewersActive && styles.panelTabLabelActive]}>
+          Viewers
+        </Text>
+        {viewersCount > 0 && (
+          <View style={[styles.panelTabBadge, viewersActive && styles.panelTabBadgeActive]}>
+            <Text style={styles.panelTabBadgeText}>{viewersCount}</Text>
+          </View>
+        )}
+        {viewersActive && <View style={styles.panelTabUnderline} />}
+      </Pressable>
+
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Chat"
+        accessibilityHint="Shows the room chat"
+        accessibilityState={{ selected: chatActive }}
+        onPress={() => onChange("chat")}
+        style={styles.panelTab}
+      >
+        <Icon name="chat" size={18} color={chatActive ? colors.text : colors.text3} />
+        <Text style={[styles.panelTabLabel, chatActive && styles.panelTabLabelActive]}>Chat</Text>
+        {unreadCount > 0 && (
+          <View style={[styles.panelTabBadge, chatActive && styles.panelTabBadgeActive]}>
+            <Text style={styles.panelTabBadgeText}>{unreadCount}</Text>
+          </View>
+        )}
+        {chatActive && <View style={styles.panelTabUnderline} />}
+      </Pressable>
+    </View>
+  );
+}
+
+type ViewerRowProps = {
+  viewer: ViewerData;
+  isHostRow: boolean;
+  isYou: boolean;
+  canKick: boolean;
+};
+
+// Ported from rn-room.jsx's ViewerRow. The ready state/subtext is the exact
+// same real `viewer.isReady` data SyncStatus (Phase 7) already shows, just a
+// different row layout. `canKick` X button is present but inert — same house
+// style as RoomTopBar's overflow button; kick-viewer is Phase 9.
+function ViewerRow({ viewer, isHostRow, isYou, canKick }: ViewerRowProps) {
+  return (
+    <View style={styles.viewerRow}>
+      <Avatar name={viewer.displayName} size={40} host={isHostRow} />
+      <View style={styles.viewerInfo}>
+        <View style={styles.viewerNameRow}>
+          <Text style={styles.viewerName} numberOfLines={1}>
+            {viewer.displayName}
+          </Text>
+          {isHostRow && <Chip tone="brand">HOST</Chip>}
+          {isYou && <Chip tone="default">YOU</Chip>}
+        </View>
+        <Text style={[styles.viewerStatus, viewer.isReady && styles.viewerStatusReady]}>
+          {viewer.isReady ? "Ready to watch" : "Not ready yet"}
+        </Text>
+      </View>
+      {viewer.isReady && (
+        <View style={styles.readyCheckCircle}>
+          <Icon name="check" size={14} color={colors.online} />
+        </View>
+      )}
+      {canKick && (
+        <View style={styles.kickButton}>
+          <Icon name="userX" size={16} color={colors.danger} />
+        </View>
+      )}
+    </View>
+  );
+}
+
+type ReadyBarProps = {
+  isReady: boolean;
+  readyCount: number;
+  total: number;
+  onToggle: () => void;
+};
+
+// Ported from rn-room.jsx's ReadyBar — own ready toggle, pinned below the
+// viewer list. Same `viewer-ready`/`viewer-unready` emit SyncStatus (Phase 7)
+// already uses; duplicated rather than extracted into a shared hook, same
+// call Phase 7 made for its own toggle.
+function ReadyBar({ isReady, readyCount, total, onToggle }: ReadyBarProps) {
+  return (
+    <View style={styles.readyBar}>
+      <View style={styles.readyBarInfo}>
+        <Text style={styles.readyBarTitle}>
+          {isReady ? "You're ready" : "Let everyone know you're set"}
+        </Text>
+        <Text style={styles.readyBarSubtitle}>
+          {readyCount} of {total} ready to watch
+        </Text>
+      </View>
+      <Button
+        variant={isReady ? "ghost" : "primary"}
+        small
+        icon={isReady ? <Icon name="check" size={16} color={colors.online} /> : undefined}
+        onPress={onToggle}
+      >
+        {isReady ? "Ready" : "I'm ready"}
+      </Button>
+    </View>
+  );
+}
+
+type ChatBubbleProps = {
+  message: MessageData;
+  isSelf: boolean;
+  isHostMsg: boolean;
+};
+
+// Ported from rn-room.jsx's ChatMsg — self/host/other variants only. The
+// mockup's `system` variant ("Riya joined · 14:08") is dropped: there's no
+// backend event or `MessageData` field for it (confirmed in
+// socket.types.ts — no `type`/`system` field exists), and synthesizing
+// client-side announcements from viewer-joined/left or play/pause events is
+// materially more scope than this brief asks for. Chat only ever shows real
+// sent messages.
+function ChatBubble({ message, isSelf, isHostMsg }: ChatBubbleProps) {
+  if (isSelf) {
+    return (
+      <View style={styles.chatRowSelf}>
+        <View style={styles.chatBubbleSelfWrap}>
+          <View style={styles.chatBubbleSelf}>
+            <GradientFill colors={colors.gradient as [string, string]} borderRadius={16} />
+            <Text style={styles.chatBubbleSelfText}>{message.content}</Text>
+          </View>
+          <Text style={styles.chatTimeSelf}>{formatMessageTime(message.timestamp)}</Text>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.chatRowOther}>
+      <Avatar name={message.viewerDisplayName} size={28} />
+      <View style={styles.chatBubbleOtherWrap}>
+        <View style={styles.chatOtherHeader}>
+          <Text style={styles.chatOtherName} numberOfLines={1}>
+            {message.viewerDisplayName}
+          </Text>
+          {isHostMsg && <Text style={styles.chatHostTag}>HOST</Text>}
+          <Text style={styles.chatTimeOther}>{formatMessageTime(message.timestamp)}</Text>
+        </View>
+        <View style={styles.chatBubbleOther}>
+          <Text style={styles.chatBubbleOtherText}>{message.content}</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+type ChatComposerProps = {
+  onSend: (content: string) => void;
+};
+
+// Ported from rn-room.jsx's ChatComposer. Not built on `Field` — its
+// label/counter chrome doesn't match this compact single-row shape, same
+// call `HostUrlBar` already made about not repurposing `Field` for a shape
+// it wasn't built for. Counter max is the real backend default
+// (`MAX_MESSAGE_LEN`, confirmed in ensemble-play-backend/src/config.ts),
+// which happens to match the mockup's "500" but isn't sourced from it.
+function ChatComposer({ onSend }: ChatComposerProps) {
+  const [value, setValue] = useState("");
+  const trimmed = value.trim();
+
+  const handleSend = () => {
+    if (!trimmed) return;
+    onSend(trimmed);
+    setValue("");
+  };
+
+  return (
+    <View style={styles.composer}>
+      <View style={styles.composerRow}>
+        <TextInput
+          value={value}
+          onChangeText={(text) => setValue(text.slice(0, MAX_MESSAGE_LEN))}
+          placeholder="Say something…"
+          placeholderTextColor={colors.text3}
+          multiline
+          style={styles.composerInput}
+          accessibilityLabel="Chat message"
+          accessibilityHint="Type a message to send to everyone in the room"
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Send message"
+          accessibilityHint="Sends your message to everyone in the room"
+          disabled={!trimmed}
+          onPress={handleSend}
+          style={styles.sendButton}
+        >
+          {trimmed && (
+            <GradientFill colors={colors.gradient as [string, string]} borderRadius={14} />
+          )}
+          <Icon name="send" size={18} color={trimmed ? colors.text : colors.text3} />
+        </Pressable>
+      </View>
+      <Text style={styles.composerCounter}>
+        {value.length} / {MAX_MESSAGE_LEN}
+      </Text>
+    </View>
+  );
+}
+
 // Ported from rn-room.jsx (`RoomTopBar`/`VideoArea`/`PlaybackBar`/`HostUrlBar`
-// — Phase 8a). The lower panel (viewers list / chat, `PanelTabs` and friends)
-// stays a plain placeholder this phase; a later brief replaces it.
+// — Phase 8a; `PanelTabs`/`ViewerRow`/`ReadyBar`/`ChatMsg`/`ChatComposer` —
+// Phase 8b).
 //
 // Dropped (flagged, not silent): the mockup's "SYNCING · SAM SEEKED" flash —
 // the play/pause/seek broadcast payloads don't name who triggered them, so
@@ -206,14 +459,33 @@ const Room = ({ route }: RoomScreenProps) => {
   const videoRef = useRef<VideoRef>(null);
 
   const clearRoom = useRoomStore((state) => state.clearRoom);
-  const { isHost, viewers, hasPassword, expiresAt } = useRoomStore(
+  const { isHost, viewers, host, hasPassword, expiresAt, messages } = useRoomStore(
     useShallow((state) => ({
       isHost: state.isHost,
       viewers: state.viewers,
+      host: state.host,
       hasPassword: state.hasPassword,
       expiresAt: state.expiresAt,
+      messages: state.messages,
     }))
   );
+
+  // Same duplicate-listener root cause as `uniqueMessages` below (Home.tsx's
+  // still-mounted `useRoomSocket(null)` double-processing every room event)
+  // also duplicates `addViewer` calls — confirmed on-device via the same
+  // React duplicate-key warning, this time on the viewer list. Same minimal,
+  // in-scope fix: de-dupe by `socketId` before using `viewers` for anything
+  // rendered or counted.
+  const uniqueViewers = useMemo(() => {
+    const seen = new Set<string>();
+    const result: typeof viewers = [];
+    for (const viewer of viewers) {
+      if (seen.has(viewer.socketId)) continue;
+      seen.add(viewer.socketId);
+      result.push(viewer);
+    }
+    return result;
+  }, [viewers]);
 
   const clearPlayback = usePlaybackStore((state) => state.clearPlayback);
   const {
@@ -330,6 +602,71 @@ const Room = ({ route }: RoomScreenProps) => {
     });
   };
 
+  const [activeTab, setActiveTab] = useState<PanelTab>("viewers");
+  const [chatSeenCount, setChatSeenCount] = useState(0);
+  const chatScrollRef = useRef<ScrollView>(null);
+
+  // Real, reproducible bug found on-device: `roomStore.messages` can contain
+  // the exact same message twice. Root cause confirmed by elimination — a
+  // throwaway socket.io-client script proved the backend emits
+  // "receive-message" exactly once per send — so the duplicate is added
+  // client-side. `useRoomSocket` is also still mounted (and its listeners
+  // still active) on `Home.tsx` (`useRoomSocket(null)`, needed there so the
+  // create-room flow can populate the store before navigating away) because
+  // React Navigation's native-stack doesn't unmount a screen just because
+  // you've navigated past it — this is the exact gap Phase 4's lessons-log
+  // entry already flagged ("events could be missed... worth a dedicated
+  // small fix later, e.g. hoisting the subscription to always be active").
+  // Every mounted `useRoomSocket` instance independently calls `addMessage`
+  // for the same event, so the store ends up with two identical entries.
+  // React's own duplicate-key warning on the resulting `.map()` ("Non-unique
+  // keys may cause children to be duplicated and/or omitted — unsupported")
+  // also explains the second, stranger-looking symptom this surfaced: one of
+  // the two identical bubbles rendering with stale/wrong `isSelf`/`isHostMsg`
+  // props, since React's reconciliation for colliding keys is explicitly
+  // undefined behavior, not a bug in the `isSelf` comparison itself.
+  //
+  // The real fix is the architectural one Phase 4 already named (hoist
+  // `useRoomSocket` to mount once, app-wide) — out of this phase's file
+  // scope (`Room.tsx` only). De-duplicating by `id` here is a minimal,
+  // in-scope fix for this screen's own rendering; `roomStore.messages`
+  // itself still holds the duplicate underneath. `uniqueViewers` above
+  // applies the exact same fix for the same reason — confirmed on-device,
+  // same duplicate-key warning, this time on `addViewer`.
+  const uniqueMessages = useMemo(() => {
+    const seen = new Set<string>();
+    const result: typeof messages = [];
+    for (const message of messages) {
+      if (seen.has(message.id)) continue;
+      seen.add(message.id);
+      result.push(message);
+    }
+    return result;
+  }, [messages]);
+
+  // Keeps the Chat badge's unread count honest: synced to the real message
+  // count whenever the tab is active (including as new messages keep
+  // arriving while already on it), not just on the transition into it.
+  useEffect(() => {
+    if (activeTab === "chat") {
+      setChatSeenCount(uniqueMessages.length);
+    }
+  }, [activeTab, uniqueMessages.length]);
+
+  const unreadCount = Math.max(0, uniqueMessages.length - chatSeenCount);
+
+  const localViewer = uniqueViewers.find((viewer) => viewer.socketId === socket?.id);
+  const isLocalReady = localViewer?.isReady ?? false;
+  const readyCount = uniqueViewers.filter((viewer) => viewer.isReady).length;
+
+  const handleToggleReady = () => {
+    socket?.emit(isLocalReady ? "viewer-unready" : "viewer-ready", { roomId });
+  };
+
+  const handleSendMessage = (content: string) => {
+    socket?.emit("send-message", { roomId, messageContent: content });
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <RoomTopBar
@@ -348,7 +685,7 @@ const Room = ({ route }: RoomScreenProps) => {
         onLoad={handleLoad}
         onProgress={handleProgress}
         onError={handleVideoError}
-        watchingCount={viewers.length}
+        watchingCount={uniqueViewers.length}
       />
 
       <PlaybackBar
@@ -361,11 +698,55 @@ const Room = ({ route }: RoomScreenProps) => {
 
       {isHost && <HostUrlBar currentURL={remoteURL} onSubmit={handleSetSource} />}
 
-      <View style={styles.panelPlaceholder}>
-        <Text style={styles.panelPlaceholderText}>
-          {viewers.length} {viewers.length === 1 ? "viewer" : "viewers"} in this room
-        </Text>
-      </View>
+      <PanelTabs
+        active={activeTab}
+        viewersCount={uniqueViewers.length}
+        unreadCount={unreadCount}
+        onChange={setActiveTab}
+      />
+
+      {activeTab === "viewers" ? (
+        <View style={styles.panelBody}>
+          <ScrollView style={styles.panelScroll} showsVerticalScrollIndicator={false}>
+            <Text style={styles.sectionLabel}>In this room · {uniqueViewers.length}</Text>
+            {uniqueViewers.map((viewer) => (
+              <ViewerRow
+                key={viewer.socketId}
+                viewer={viewer}
+                isHostRow={viewer.socketId === host?.socketId}
+                isYou={viewer.socketId === socket?.id}
+                canKick={isHost && viewer.socketId !== socket?.id}
+              />
+            ))}
+          </ScrollView>
+          <ReadyBar
+            isReady={isLocalReady}
+            readyCount={readyCount}
+            total={uniqueViewers.length}
+            onToggle={handleToggleReady}
+          />
+        </View>
+      ) : (
+        <View style={styles.panelBody}>
+          <ScrollView
+            ref={chatScrollRef}
+            style={styles.panelScroll}
+            contentContainerStyle={styles.chatScrollContent}
+            showsVerticalScrollIndicator={false}
+            onContentSizeChange={() => chatScrollRef.current?.scrollToEnd({ animated: true })}
+          >
+            {uniqueMessages.map((message) => (
+              <ChatBubble
+                key={message.id}
+                message={message}
+                isSelf={message.viewerSocketId === socket?.id}
+                isHostMsg={message.viewerSocketId === host?.socketId}
+              />
+            ))}
+          </ScrollView>
+          <ChatComposer onSend={handleSendMessage} />
+        </View>
+      )}
     </SafeAreaView>
   );
 };
@@ -505,15 +886,272 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.text2,
   },
-  panelPlaceholder: {
+  panelTabs: {
+    flexDirection: "row",
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderSoft,
+  },
+  panelTab: {
     flex: 1,
+    height: 46,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  panelTabLabel: {
+    fontFamily: fonts.body,
+    fontSize: 14,
+    color: colors.text3,
+  },
+  panelTabLabelActive: {
+    color: colors.text,
+  },
+  panelTabBadge: {
+    minWidth: 20,
+    paddingHorizontal: 6,
+    height: 18,
+    borderRadius: 100,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.primary,
+  },
+  panelTabBadgeActive: {
+    backgroundColor: colors.surface3,
+  },
+  panelTabBadgeText: {
+    fontFamily: fonts.mono,
+    fontSize: 10,
+    color: colors.text,
+  },
+  panelTabUnderline: {
+    position: "absolute",
+    left: "50%",
+    bottom: 0,
+    marginLeft: -17,
+    width: 34,
+    height: 2.5,
+    borderRadius: 2,
+    backgroundColor: colors.secondary,
+  },
+  panelBody: {
+    flex: 1,
+  },
+  panelScroll: {
+    flex: 1,
+  },
+  sectionLabel: {
+    fontFamily: fonts.body,
+    fontSize: 11,
+    color: colors.text3,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 4,
+  },
+  viewerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
+  },
+  viewerInfo: {
+    flex: 1,
+    minWidth: 0,
+  },
+  viewerNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  viewerName: {
+    fontFamily: fonts.display,
+    fontSize: 15,
+    color: colors.text,
+    letterSpacing: -0.15,
+    flexShrink: 1,
+  },
+  viewerStatus: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    color: colors.text3,
+    marginTop: 2,
+  },
+  viewerStatusReady: {
+    color: colors.online,
+  },
+  readyCheckCircle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: withAlpha(colors.online, 0.14),
+    borderWidth: 1,
+    borderColor: withAlpha(colors.online, 0.35),
     alignItems: "center",
     justifyContent: "center",
   },
-  panelPlaceholderText: {
+  kickButton: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: withAlpha(colors.danger, 0.1),
+    borderWidth: 1,
+    borderColor: withAlpha(colors.danger, 0.25),
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  readyBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
+  },
+  readyBarInfo: {
+    flex: 1,
+  },
+  readyBarTitle: {
     fontFamily: fonts.body,
     fontSize: 13,
+    color: colors.text,
+  },
+  readyBarSubtitle: {
+    fontFamily: fonts.body,
+    fontSize: 11,
     color: colors.text3,
+    marginTop: 2,
+  },
+  chatScrollContent: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  chatRowSelf: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    marginVertical: 7,
+  },
+  chatBubbleSelfWrap: {
+    maxWidth: "78%",
+  },
+  chatBubbleSelf: {
+    borderRadius: 16,
+    borderBottomRightRadius: 4,
+    overflow: "hidden",
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+  },
+  chatBubbleSelfText: {
+    fontFamily: fonts.body,
+    fontSize: 14,
+    color: colors.text,
+  },
+  chatTimeSelf: {
+    fontFamily: fonts.mono,
+    fontSize: 10,
+    color: colors.text4,
+    textAlign: "right",
+    marginTop: 3,
+  },
+  chatRowOther: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 8,
+    marginVertical: 7,
+  },
+  chatBubbleOtherWrap: {
+    maxWidth: "78%",
+  },
+  chatOtherHeader: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 6,
+    marginLeft: 12,
+    marginBottom: 3,
+  },
+  chatOtherName: {
+    fontFamily: fonts.display,
+    fontSize: 12,
+    color: colors.text,
+    flexShrink: 1,
+  },
+  chatHostTag: {
+    fontFamily: fonts.mono,
+    fontSize: 9,
+    color: colors.brand,
+    backgroundColor: withAlpha(colors.primary, 0.15),
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+    borderRadius: 5,
+  },
+  chatTimeOther: {
+    fontFamily: fonts.mono,
+    fontSize: 10,
+    color: colors.text4,
+  },
+  chatBubbleOther: {
+    borderRadius: 16,
+    borderTopLeftRadius: 4,
+    backgroundColor: colors.surface2,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+  },
+  chatBubbleOtherText: {
+    fontFamily: fonts.body,
+    fontSize: 14,
+    color: colors.text,
+  },
+  composer: {
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 12,
+  },
+  composerRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 8,
+  },
+  composerInput: {
+    flex: 1,
+    minHeight: 44,
+    maxHeight: 120,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    fontFamily: fonts.body,
+    fontSize: 14,
+    color: colors.text,
+  },
+  sendButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    overflow: "hidden",
+    backgroundColor: colors.surface2,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  composerCounter: {
+    fontFamily: fonts.mono,
+    fontSize: 10,
+    color: colors.text4,
+    textAlign: "right",
+    marginTop: 5,
   },
 });
 
