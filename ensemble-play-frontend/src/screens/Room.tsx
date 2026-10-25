@@ -25,6 +25,8 @@ import Field from "@components/Field/Field.tsx";
 import Button from "@components/Button/Button.tsx";
 import Avatar from "@components/Avatar/Avatar.tsx";
 import Chip from "@components/Chip/Chip.tsx";
+import BlockingOverlay from "@components/BlockingOverlay/BlockingOverlay.tsx";
+import ConfirmSheet from "@components/ConfirmSheet/ConfirmSheet.tsx";
 import { useSocket } from "@hooks/useSocket.ts";
 import { useRoomSocket } from "@hooks/useRoomSocket.ts";
 import { useRoomStore } from "@store/roomStore.ts";
@@ -61,13 +63,14 @@ type RoomTopBarProps = {
   hasPassword: boolean;
   expiryLabel: string;
   onCopy: () => void;
+  onMorePress: () => void;
 };
 
 // Ported from rn-room.jsx's RoomTopBar. The code's CSS gradient-text-clip
 // effect has no RN equivalent without a MaskedView dependency (not already
 // installed, out of scope to add for this); rendered in `colors.brand`
 // (the existing tinted-text token) instead of inventing a gradient-text hack.
-function RoomTopBar({ roomId, hasPassword, expiryLabel, onCopy }: RoomTopBarProps) {
+function RoomTopBar({ roomId, hasPassword, expiryLabel, onCopy, onMorePress }: RoomTopBarProps) {
   return (
     <View style={styles.topBar}>
       <Pressable
@@ -89,11 +92,15 @@ function RoomTopBar({ roomId, hasPassword, expiryLabel, onCopy }: RoomTopBarProp
         <Text style={styles.expiryText}>{expiryLabel}</Text>
       </View>
 
-      {/* Overflow menu — present per mockup, intentionally inert this phase.
-          Kick/destroy/leave are all Phase 9 ("Overlays + confirm dialogs"). */}
-      <View style={styles.moreButton}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Room options"
+        accessibilityHint="Opens a confirm dialog to end or leave this room"
+        onPress={onMorePress}
+        style={styles.moreButton}
+      >
         <Icon name="more" size={20} color={colors.text} />
-      </View>
+      </Pressable>
     </View>
   );
 }
@@ -273,13 +280,15 @@ type ViewerRowProps = {
   isHostRow: boolean;
   isYou: boolean;
   canKick: boolean;
+  onKick?: () => void;
 };
 
 // Ported from rn-room.jsx's ViewerRow. The ready state/subtext is the exact
 // same real `viewer.isReady` data SyncStatus (Phase 7) already shows, just a
-// different row layout. `canKick` X button is present but inert — same house
-// style as RoomTopBar's overflow button; kick-viewer is Phase 9.
-function ViewerRow({ viewer, isHostRow, isYou, canKick }: ViewerRowProps) {
+// different row layout. `canKick` X button is host-only, already gated to
+// non-self rows by the caller; opens a confirm sheet rather than kicking
+// directly (Phase 9).
+function ViewerRow({ viewer, isHostRow, isYou, canKick, onKick }: ViewerRowProps) {
   return (
     <View style={styles.viewerRow}>
       <Avatar name={viewer.displayName} size={40} host={isHostRow} />
@@ -301,9 +310,15 @@ function ViewerRow({ viewer, isHostRow, isYou, canKick }: ViewerRowProps) {
         </View>
       )}
       {canKick && (
-        <View style={styles.kickButton}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Remove ${viewer.displayName}`}
+          accessibilityHint="Opens a confirm dialog to remove this viewer from the room"
+          onPress={onKick}
+          style={styles.kickButton}
+        >
           <Icon name="userX" size={16} color={colors.danger} />
-        </View>
+        </Pressable>
       )}
     </View>
   );
@@ -446,29 +461,37 @@ function ChatComposer({ onSend }: ChatComposerProps) {
 
 // Ported from rn-room.jsx (`RoomTopBar`/`VideoArea`/`PlaybackBar`/`HostUrlBar`
 // — Phase 8a; `PanelTabs`/`ViewerRow`/`ReadyBar`/`ChatMsg`/`ChatComposer` —
-// Phase 8b).
+// Phase 8b; overflow "more"/kick/destroy/leave/ended-state overlays —
+// Phase 9).
 //
 // Dropped (flagged, not silent): the mockup's "SYNCING · SAM SEEKED" flash —
 // the play/pause/seek broadcast payloads don't name who triggered them, so
 // there's no real data for that attribution, and a generic unattributed
-// flash isn't worth the added timing/debounce logic here. Overflow "more"
-// menu, kick/destroy/leave are all deferred to Phase 9.
-const Room = ({ route }: RoomScreenProps) => {
+// flash isn't worth the added timing/debounce logic here. A host "leave and
+// hand off to the next viewer" flow isn't built either (Phase 9 brief's own
+// call) — the backend supports it, but the plan's own §8 table only names
+// "destroy-room" for the host, so the host's only exit here is "End room".
+const Room = ({ route, navigation }: RoomScreenProps) => {
   const { roomId, displayName, actionType } = route.params;
   const socket = useSocket();
   const videoRef = useRef<VideoRef>(null);
 
   const clearRoom = useRoomStore((state) => state.clearRoom);
-  const { isHost, viewers, host, hasPassword, expiresAt, messages } = useRoomStore(
-    useShallow((state) => ({
-      isHost: state.isHost,
-      viewers: state.viewers,
-      host: state.host,
-      hasPassword: state.hasPassword,
-      expiresAt: state.expiresAt,
-      messages: state.messages,
-    }))
-  );
+  const clearEndedReason = useRoomStore((state) => state.clearEndedReason);
+  const clearRoomError = useRoomStore((state) => state.clearError);
+  const { isHost, viewers, host, hasPassword, expiresAt, messages, endedReason, error } =
+    useRoomStore(
+      useShallow((state) => ({
+        isHost: state.isHost,
+        viewers: state.viewers,
+        host: state.host,
+        hasPassword: state.hasPassword,
+        expiresAt: state.expiresAt,
+        messages: state.messages,
+        endedReason: state.endedReason,
+        error: state.error,
+      }))
+    );
 
   // Same duplicate-listener root cause as `uniqueMessages` below (Home.tsx's
   // still-mounted `useRoomSocket(null)` double-processing every room event)
@@ -602,6 +625,65 @@ const Room = ({ route }: RoomScreenProps) => {
     });
   };
 
+  // Set right before any navigation this screen triggers on itself
+  // (optimistic leave, or the ended-state overlay's CTA) so the
+  // `beforeRemove` guard below doesn't intercept its own exit and reopen the
+  // confirm sheet in a loop.
+  const bypassRemoveRef = useRef(false);
+  const exitToHome = () => {
+    bypassRemoveRef.current = true;
+    navigation.popToTop();
+  };
+
+  const [exitConfirmVisible, setExitConfirmVisible] = useState(false);
+  const [kickTarget, setKickTarget] = useState<ViewerData | null>(null);
+
+  const handleConfirmExit = () => {
+    setExitConfirmVisible(false);
+    if (isHost) {
+      // No navigation here — the `endedReason` effect (early return below)
+      // handles it once the `room-destroyed` broadcast comes back, which
+      // includes the sender (`io.to()` in the controller), same as every
+      // other viewer. Keeps exit navigation on one single code path instead
+      // of special-casing the destroyer.
+      socket?.emit("destroy-room", { roomId });
+    } else {
+      // Unlike destroy, `leave-room`'s plain-viewer path broadcasts via
+      // `socket.to()`, which excludes the sender — nothing comes back to
+      // wait for, so exit optimistically right after the emit.
+      socket?.emit("leave-room", { roomId });
+      exitToHome();
+    }
+  };
+
+  const handleConfirmKick = () => {
+    if (!kickTarget) return;
+    socket?.emit("kick-viewer", { roomId, targetSocketId: kickTarget.socketId });
+    setKickTarget(null);
+  };
+
+  // Intercepts hardware back / swipe-back so leaving `Room` always goes
+  // through the same confirm sheet as the "more" button, instead of silently
+  // popping and leaving a zombie viewer connection server-side.
+  useEffect(() => {
+    const unsubscribe = navigation.addListener("beforeRemove", (e) => {
+      if (bypassRemoveRef.current) return;
+      e.preventDefault();
+      setExitConfirmVisible(true);
+    });
+    return unsubscribe;
+  }, [navigation]);
+
+  useEffect(() => {
+    if (!error) return;
+    Toast.show({
+      type: "default",
+      text1: error,
+      props: { icon: "alert", iconColor: colors.danger },
+    });
+    clearRoomError();
+  }, [error, clearRoomError]);
+
   const [activeTab, setActiveTab] = useState<PanelTab>("viewers");
   const [chatSeenCount, setChatSeenCount] = useState(0);
   const chatScrollRef = useRef<ScrollView>(null);
@@ -667,6 +749,32 @@ const Room = ({ route }: RoomScreenProps) => {
     socket?.emit("send-message", { roomId, messageContent: content });
   };
 
+  const othersCount = Math.max(0, uniqueViewers.length - 1);
+
+  // There's no real room data left to show underneath once the room is
+  // destroyed or the local viewer is kicked — an early return instead of an
+  // overlay on top of (now-stale) screen content.
+  if (endedReason) {
+    const destroyed = endedReason === "destroyed";
+    return (
+      <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
+        <BlockingOverlay
+          tone={destroyed ? "brand" : "danger"}
+          icon={destroyed ? "door" : "userX"}
+          title={destroyed ? "Room ended" : "You were removed"}
+          body={
+            destroyed ? "The host ended this watch party." : "The host removed you from this room."
+          }
+          cta="Back to home"
+          onCtaPress={() => {
+            clearEndedReason();
+            exitToHome();
+          }}
+        />
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <RoomTopBar
@@ -674,6 +782,7 @@ const Room = ({ route }: RoomScreenProps) => {
         hasPassword={hasPassword}
         expiryLabel={expiryLabel}
         onCopy={handleCopyCode}
+        onMorePress={() => setExitConfirmVisible(true)}
       />
 
       <VideoBlock
@@ -716,6 +825,7 @@ const Room = ({ route }: RoomScreenProps) => {
                 isHostRow={viewer.socketId === host?.socketId}
                 isYou={viewer.socketId === socket?.id}
                 canKick={isHost && viewer.socketId !== socket?.id}
+                onKick={() => setKickTarget(viewer)}
               />
             ))}
           </ScrollView>
@@ -746,6 +856,45 @@ const Room = ({ route }: RoomScreenProps) => {
           </ScrollView>
           <ChatComposer onSend={handleSendMessage} />
         </View>
+      )}
+
+      {exitConfirmVisible &&
+        (isHost ? (
+          <ConfirmSheet
+            icon="door"
+            title="End room?"
+            body={
+              othersCount > 0
+                ? `This ends the watch party for everyone — including the ${othersCount} other ${othersCount === 1 ? "person" : "people"} here.`
+                : "This ends the watch party for everyone here."
+            }
+            confirmLabel="End room"
+            danger
+            onCancel={() => setExitConfirmVisible(false)}
+            onConfirm={handleConfirmExit}
+          />
+        ) : (
+          <ConfirmSheet
+            icon="door"
+            title="Leave room?"
+            body="You can rejoin later with the room code."
+            confirmLabel="Leave"
+            danger
+            onCancel={() => setExitConfirmVisible(false)}
+            onConfirm={handleConfirmExit}
+          />
+        ))}
+
+      {kickTarget && (
+        <ConfirmSheet
+          icon="userX"
+          title={`Remove ${kickTarget.displayName}?`}
+          body="They'll be disconnected from this room immediately."
+          confirmLabel="Remove"
+          danger
+          onCancel={() => setKickTarget(null)}
+          onConfirm={handleConfirmKick}
+        />
       )}
     </SafeAreaView>
   );

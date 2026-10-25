@@ -2,6 +2,8 @@ import { create } from "zustand";
 
 import type { MessageData, RoomData, ViewerData } from "../types/socket.types.ts";
 
+type RoomEndedReason = "destroyed" | "kicked" | null;
+
 type RoomStore = {
   roomId: string | null;
   displayName: string | null;
@@ -12,6 +14,10 @@ type RoomStore = {
   error: string | null;
   expiresAt: number | null;
   hasPassword: boolean;
+  // Survives `clearRoom()`'s reset on purpose (set/cleared independently) so
+  // Room.tsx can show *why* the room ended after the rest of the room state
+  // is already wiped.
+  endedReason: RoomEndedReason;
   setRoom: (room: RoomData, localDisplayName: string, isHost: boolean) => void;
   setLocalDisplayName: (name: string) => void;
   addViewer: (viewer: ViewerData) => void;
@@ -21,6 +27,8 @@ type RoomStore = {
   addMessage: (message: MessageData) => void;
   setError: (error: string) => void;
   clearError: () => void;
+  setEndedReason: (reason: RoomEndedReason) => void;
+  clearEndedReason: () => void;
   clearRoom: () => void;
 };
 
@@ -38,6 +46,7 @@ const initialState = {
 
 export const useRoomStore = create<RoomStore>((set) => ({
   ...initialState,
+  endedReason: null,
 
   setRoom: (room: RoomData, localDisplayName: string, isHost: boolean) =>
     set({
@@ -79,5 +88,9 @@ export const useRoomStore = create<RoomStore>((set) => ({
   setError: (error: string) => set({ error }),
   clearError: () => set({ error: null }),
 
+  setEndedReason: (reason: RoomEndedReason) => set({ endedReason: reason }),
+  clearEndedReason: () => set({ endedReason: null }),
+
+  // Intentionally doesn't reset `endedReason` — it's not part of `initialState`.
   clearRoom: () => set(initialState),
 }));

@@ -15,6 +15,7 @@ export function useRoomSocket(roomId: string | null): void {
   const setHost = useRoomStore((state) => state.setHost);
   const addMessage = useRoomStore((state) => state.addMessage);
   const setError = useRoomStore((state) => state.setError);
+  const setEndedReason = useRoomStore((state) => state.setEndedReason);
   const displayName = useRoomStore((state) => state.displayName);
 
   const setPlayback = usePlaybackStore((state) => state.setPlayback);
@@ -48,6 +49,7 @@ export function useRoomSocket(roomId: string | null): void {
     };
 
     const handleRoomDestroyed: Parameters<typeof socket.on<"room-destroyed">>[1] = () => {
+      setEndedReason("destroyed");
       clearRoom();
       clearPlayback();
     };
@@ -80,6 +82,7 @@ export function useRoomSocket(roomId: string | null): void {
     const handleViewerKicked: Parameters<typeof socket.on<"viewer-kicked">>[1] = (response) => {
       if (!response.data) return;
       if (response.data.viewerSocketId === socket.id) {
+        setEndedReason("kicked");
         clearRoom();
         clearPlayback();
         return;
@@ -193,6 +196,7 @@ export function useRoomSocket(roomId: string | null): void {
     setHost,
     addMessage,
     setError,
+    setEndedReason,
     setPlayback,
     setRemoteURL,
     setPlaying,
