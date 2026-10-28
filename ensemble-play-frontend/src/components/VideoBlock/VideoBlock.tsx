@@ -21,6 +21,15 @@ type VideoBlockProps = {
   onProgress?: (data: OnProgressData) => void;
   onError?: (data: OnVideoErrorData) => void;
   watchingCount?: number;
+  // Background-playback brief: both gate react-native-video's bundled Android
+  // foreground-service support (confirmed via its native source —
+  // `showNotificationControls` is the literal switch that starts the
+  // service; `playInBackground` alone only stops the player being
+  // force-paused). `roomId`, when given, feeds the real room code into the
+  // notification's subtitle — no fabricated title/content.
+  playInBackground?: boolean;
+  showNotificationControls?: boolean;
+  roomId?: string;
 };
 
 // Ported from screens-2.jsx's VideoBlock ("empty") and rn-room.jsx's
@@ -54,6 +63,9 @@ function VideoBlock({
   onProgress,
   onError,
   watchingCount,
+  playInBackground,
+  showNotificationControls,
+  roomId,
 }: VideoBlockProps) {
   const showVideo =
     (state === "loading" || state === "playing" || state === "paused") && !!remoteURL;
@@ -81,11 +93,19 @@ function VideoBlock({
       {showVideo && (
         <Video
           ref={videoRef}
-          source={{ uri: remoteURL as string }}
+          source={{
+            uri: remoteURL as string,
+            metadata: {
+              title: "EnsemblePlay",
+              subtitle: roomId ? `Room ${roomId}` : undefined,
+            },
+          }}
           paused={paused}
           controls={false}
           resizeMode="contain"
           style={StyleSheet.absoluteFill}
+          playInBackground={playInBackground}
+          showNotificationControls={showNotificationControls}
           onLoad={onLoad}
           onProgress={onProgress}
           onError={onError}

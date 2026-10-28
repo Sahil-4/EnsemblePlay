@@ -30,6 +30,7 @@ import BlockingOverlay from "@components/BlockingOverlay/BlockingOverlay.tsx";
 import ConfirmSheet from "@components/ConfirmSheet/ConfirmSheet.tsx";
 import { useSocket } from "@hooks/useSocket.ts";
 import { useRoomSocket } from "@hooks/useRoomSocket.ts";
+import { useMediaPermissions } from "@hooks/useMediaPermissions.ts";
 import { useRoomStore } from "@store/roomStore.ts";
 import { usePlaybackStore } from "@store/playbackStore.ts";
 import { isPlayableUrl } from "../lib/isPlayableUrl.ts";
@@ -478,6 +479,18 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
   const socket = useSocket();
   const videoRef = useRef<VideoRef>(null);
 
+  // Background-playback brief: requests the Android 13+ runtime notification
+  // permission once, when playback starts — without it the foreground
+  // service still runs but its notification silently never shows (confirmed
+  // standard react-native-permissions/Android behavior). First real caller
+  // of this hook (previously unused anywhere in the app). Notification-only,
+  // not the combined camera/mic request — camera/mic aren't used by any live
+  // feature yet, so entering a room shouldn't prompt for them.
+  const { requestNotificationPermission } = useMediaPermissions();
+  useEffect(() => {
+    requestNotificationPermission();
+  }, [requestNotificationPermission]);
+
   const clearRoom = useRoomStore((state) => state.clearRoom);
   const clearEndedReason = useRoomStore((state) => state.clearEndedReason);
   const clearRoomError = useRoomStore((state) => state.clearError);
@@ -842,6 +855,9 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
         onProgress={handleProgress}
         onError={handleVideoError}
         watchingCount={uniqueViewers.length}
+        playInBackground
+        showNotificationControls
+        roomId={roomId}
       />
 
       <PlaybackBar

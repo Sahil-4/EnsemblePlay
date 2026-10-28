@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
       android:name=".MainApplication"
@@ -35,5 +38,17 @@
             <data android:scheme="ensembleplay" />
         </intent-filter>
       </activity>
+      <!-- react-native-video's bundled foreground-service support (confirmed via
+           its own native source) — not declared in the library's own manifest,
+           so the app must declare it. Enables background audio when VideoBlock
+           sets playInBackground + showNotificationControls. -->
+      <service
+        android:name="com.brentvatne.exoplayer.VideoPlaybackService"
+        android:foregroundServiceType="mediaPlayback"
+        android:exported="false">
+        <intent-filter>
+          <action android:name="androidx.media3.session.MediaSessionService" />
+        </intent-filter>
+      </service>
     </application>
 </manifest>

@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react-native";
 
 import { useMediaPermissions } from "../../src/hooks/useMediaPermissions.ts";
-import { PERMISSIONS, RESULTS, requestMultiple } from "react-native-permissions";
+import { PERMISSIONS, RESULTS, requestMultiple, requestNotifications } from "react-native-permissions";
 
 jest.mock("react-native-permissions", () => ({
   __esModule: true,
@@ -19,9 +19,11 @@ jest.mock("react-native-permissions", () => ({
     UNAVAILABLE: "unavailable",
   },
   requestMultiple: jest.fn(),
+  requestNotifications: jest.fn(),
 }));
 
 const mockRequestMultiple = requestMultiple as jest.Mock;
+const mockRequestNotifications = requestNotifications as jest.Mock;
 
 function allGranted() {
   return {
@@ -35,19 +37,19 @@ beforeEach(() => {
 });
 
 describe("useMediaPermissions — initial state", () => {
-  it("granted starts as false before request() is called", async () => {
+  it("granted starts as false before requestMedia() is called", async () => {
     const { result } = await renderHook(() => useMediaPermissions());
     expect(result.current.granted).toBe(false);
   });
 });
 
-describe("useMediaPermissions — request() call contract", () => {
+describe("useMediaPermissions — requestMedia() call contract", () => {
   it("calls requestMultiple with CAMERA and RECORD_AUDIO permissions", async () => {
     mockRequestMultiple.mockResolvedValue(allGranted());
     const { result } = await renderHook(() => useMediaPermissions());
 
     await act(async () => {
-      await result.current.request();
+      await result.current.requestMedia();
     });
 
     expect(mockRequestMultiple).toHaveBeenCalledTimes(1);
@@ -57,27 +59,82 @@ describe("useMediaPermissions — request() call contract", () => {
     ]);
   });
 
-  it("calls requestMultiple again on each request() call", async () => {
+  it("calls requestMultiple again on each requestMedia() call", async () => {
     mockRequestMultiple.mockResolvedValue(allGranted());
     const { result } = await renderHook(() => useMediaPermissions());
 
     await act(async () => {
-      await result.current.request();
+      await result.current.requestMedia();
     });
     await act(async () => {
-      await result.current.request();
+      await result.current.requestMedia();
     });
 
     expect(mockRequestMultiple).toHaveBeenCalledTimes(2);
   });
 
-  it("request function reference is stable across re-renders", async () => {
+  it("does not touch requestNotifications — independent of requestNotificationPermission()", async () => {
+    mockRequestMultiple.mockResolvedValue(allGranted());
+    const { result } = await renderHook(() => useMediaPermissions());
+
+    await act(async () => {
+      await result.current.requestMedia();
+    });
+
+    expect(mockRequestNotifications).not.toHaveBeenCalled();
+  });
+
+  it("requestMedia function reference is stable across re-renders", async () => {
     const { result, rerender } = await renderHook(() => useMediaPermissions());
-    const firstRequest = result.current.request;
+    const firstRequestMedia = result.current.requestMedia;
 
     await rerender({});
 
-    expect(result.current.request).toBe(firstRequest);
+    expect(result.current.requestMedia).toBe(firstRequestMedia);
+  });
+});
+
+describe("useMediaPermissions — requestNotificationPermission() call contract", () => {
+  it("calls requestNotifications once per requestNotificationPermission() call", async () => {
+    const { result } = await renderHook(() => useMediaPermissions());
+
+    await act(async () => {
+      await result.current.requestNotificationPermission();
+    });
+
+    expect(mockRequestNotifications).toHaveBeenCalledTimes(1);
+  });
+
+  it("calls requestNotifications again on each requestNotificationPermission() call", async () => {
+    const { result } = await renderHook(() => useMediaPermissions());
+
+    await act(async () => {
+      await result.current.requestNotificationPermission();
+    });
+    await act(async () => {
+      await result.current.requestNotificationPermission();
+    });
+
+    expect(mockRequestNotifications).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not touch requestMultiple — independent of requestMedia()", async () => {
+    const { result } = await renderHook(() => useMediaPermissions());
+
+    await act(async () => {
+      await result.current.requestNotificationPermission();
+    });
+
+    expect(mockRequestMultiple).not.toHaveBeenCalled();
+  });
+
+  it("requestNotificationPermission function reference is stable across re-renders", async () => {
+    const { result, rerender } = await renderHook(() => useMediaPermissions());
+    const firstRequestNotificationPermission = result.current.requestNotificationPermission;
+
+    await rerender({});
+
+    expect(result.current.requestNotificationPermission).toBe(firstRequestNotificationPermission);
   });
 });
 
@@ -87,7 +144,7 @@ describe("useMediaPermissions — granted becomes true", () => {
     const { result } = await renderHook(() => useMediaPermissions());
 
     await act(async () => {
-      await result.current.request();
+      await result.current.requestMedia();
     });
 
     expect(result.current.granted).toBe(true);
@@ -99,7 +156,7 @@ describe("useMediaPermissions — granted becomes true", () => {
     const { result } = await renderHook(() => useMediaPermissions());
 
     await act(async () => {
-      await result.current.request();
+      await result.current.requestMedia();
     });
 
     expect(result.current.granted).toBe(true);
@@ -115,7 +172,7 @@ describe("useMediaPermissions — granted stays false", () => {
     const { result } = await renderHook(() => useMediaPermissions());
 
     await act(async () => {
-      await result.current.request();
+      await result.current.requestMedia();
     });
 
     expect(result.current.granted).toBe(false);
@@ -129,7 +186,7 @@ describe("useMediaPermissions — granted stays false", () => {
     const { result } = await renderHook(() => useMediaPermissions());
 
     await act(async () => {
-      await result.current.request();
+      await result.current.requestMedia();
     });
 
     expect(result.current.granted).toBe(false);
@@ -143,7 +200,7 @@ describe("useMediaPermissions — granted stays false", () => {
     const { result } = await renderHook(() => useMediaPermissions());
 
     await act(async () => {
-      await result.current.request();
+      await result.current.requestMedia();
     });
 
     expect(result.current.granted).toBe(false);
@@ -157,7 +214,7 @@ describe("useMediaPermissions — granted stays false", () => {
     const { result } = await renderHook(() => useMediaPermissions());
 
     await act(async () => {
-      await result.current.request();
+      await result.current.requestMedia();
     });
 
     expect(result.current.granted).toBe(false);
@@ -171,7 +228,7 @@ describe("useMediaPermissions — granted stays false", () => {
     const { result } = await renderHook(() => useMediaPermissions());
 
     await act(async () => {
-      await result.current.request();
+      await result.current.requestMedia();
     });
 
     expect(result.current.granted).toBe(false);
@@ -185,7 +242,7 @@ describe("useMediaPermissions — granted stays false", () => {
     const { result } = await renderHook(() => useMediaPermissions());
 
     await act(async () => {
-      await result.current.request();
+      await result.current.requestMedia();
     });
 
     expect(result.current.granted).toBe(false);
@@ -201,7 +258,7 @@ describe("useMediaPermissions — requestMultiple failure", () => {
 
     await act(async () => {
       try {
-        await result.current.request();
+        await result.current.requestMedia();
       } catch {
         // expected
       }
@@ -212,25 +269,25 @@ describe("useMediaPermissions — requestMultiple failure", () => {
 });
 
 describe("useMediaPermissions — state transitions", () => {
-  it("updates granted from false to true after a successful request", async () => {
+  it("updates granted from false to true after a successful requestMedia()", async () => {
     mockRequestMultiple.mockResolvedValue(allGranted());
     const { result } = await renderHook(() => useMediaPermissions());
 
     expect(result.current.granted).toBe(false);
 
     await act(async () => {
-      await result.current.request();
+      await result.current.requestMedia();
     });
 
     expect(result.current.granted).toBe(true);
   });
 
-  it("resets granted back to false if a subsequent request is denied", async () => {
+  it("resets granted back to false if a subsequent requestMedia() is denied", async () => {
     const { result } = await renderHook(() => useMediaPermissions());
 
     mockRequestMultiple.mockResolvedValueOnce(allGranted());
     await act(async () => {
-      await result.current.request();
+      await result.current.requestMedia();
     });
     expect(result.current.granted).toBe(true);
 
@@ -239,7 +296,7 @@ describe("useMediaPermissions — state transitions", () => {
       [PERMISSIONS.ANDROID.RECORD_AUDIO]: RESULTS.GRANTED,
     });
     await act(async () => {
-      await result.current.request();
+      await result.current.requestMedia();
     });
     expect(result.current.granted).toBe(false);
   });

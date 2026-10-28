@@ -14,3 +14,7 @@ jest.mock("@react-native-clipboard/clipboard", () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require("@react-native-clipboard/clipboard/jest/clipboard-mock")
 );
+jest.mock("react-native-permissions", () =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require("react-native-permissions/mock")
+);
