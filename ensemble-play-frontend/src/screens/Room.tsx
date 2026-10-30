@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BackHandler,
-  GestureResponderEvent,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,6 +14,14 @@ import { useShallow } from "zustand/react/shallow";
 import Clipboard from "@react-native-clipboard/clipboard";
 import Toast from "react-native-toast-message";
 import type { OnLoadData, OnProgressData, VideoRef } from "react-native-video";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, {
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 
 import { RootStackParamList } from "../navigation/types.ts";
 import { colors, fonts, withAlpha } from "@constants/theme.ts";
@@ -116,20 +123,89 @@ type PlaybackBarProps = {
   onSeek: (targetTime: number) => void;
 };
 
-// Ported from rn-room.jsx's PlaybackBar. Tap-to-seek only (compute target
-// time from tap-X ÷ bar width × duration) — a draggable thumb isn't required
-// this phase, per the brief. Available to every viewer, not host-gated:
-// confirmed by reading playback.service.ts, there's no host check on
-// play/pause/seek server-side.
+// Ported from rn-room.jsx's PlaybackBar. Drag-to-seek via a Gesture.Pan —
+// a plain tap is a pan with ~0 movement, so one gesture covers both. Available
+// to every viewer, not host-gated: confirmed by reading playback.service.ts,
+// there's no host check on play/pause/seek server-side.
 function PlaybackBar({ isPlaying, liveTime, duration, onTogglePlay, onSeek }: PlaybackBarProps) {
-  const trackWidthRef = useRef(0);
+  const trackWidth = useSharedValue(0);
   const progress = duration > 0 ? Math.min(1, liveTime / duration) : 0;
+  const [isScrubbing, setIsScrubbing] = useState(false);
+  const [scrubPreviewTime, setScrubPreviewTime] = useState<number | null>(null);
 
-  const handleTrackPress = (event: GestureResponderEvent) => {
-    if (duration <= 0 || trackWidthRef.current <= 0) return;
-    const fraction = Math.min(1, Math.max(0, event.nativeEvent.locationX / trackWidthRef.current));
-    onSeek(fraction * duration);
+  // Smooths the scrubber between react-native-video's own ~250ms progress
+  // ticks (its default `progressUpdateInterval`, unchanged here) instead of
+  // the thumb visibly stepping every tick. A real jump — this device's own
+  // tap-to-seek, a remote play/pause/seek sync correction, or a new source
+  // loading — should still snap instantly, not slide across to the new
+  // position, so ticks and jumps are told apart by the implied time delta: a
+  // threshold comfortably bigger than one normal tick and comfortably
+  // smaller than any real seek. Skipped entirely while the user is actively
+  // dragging the thumb, so a remote correction can't yank it out from under
+  // their finger — prevLiveTimeRef still updates so the delta baseline isn't
+  // stale once the drag ends.
+  const animatedProgress = useSharedValue(progress);
+  const prevLiveTimeRef = useRef(liveTime);
+
+  useEffect(() => {
+    const deltaSeconds = Math.abs(liveTime - prevLiveTimeRef.current);
+    prevLiveTimeRef.current = liveTime;
+
+    if (isScrubbing) return;
+
+    if (deltaSeconds < 1.5) {
+      animatedProgress.value = withTiming(progress, { duration: 250, easing: Easing.linear });
+    } else {
+      animatedProgress.value = progress;
+    }
+  }, [liveTime, progress, animatedProgress, isScrubbing]);
+
+  const fillStyle = useAnimatedStyle(() => ({
+    width: `${animatedProgress.value * 100}%`,
+  }));
+  const thumbStyle = useAnimatedStyle(() => ({
+    left: `${animatedProgress.value * 100}%`,
+  }));
+
+  const clampFraction = (x: number) => {
+    "worklet";
+    if (trackWidth.value <= 0) return 0;
+    return Math.min(1, Math.max(0, x / trackWidth.value));
   };
+
+  const panGesture = Gesture.Pan()
+    .hitSlop({ top: 16, bottom: 16 })
+    // Pan gestures only reach ACTIVE (and thus fire onEnd) after crossing the
+    // platform's touch-slop distance — a true zero-movement tap would never
+    // activate and onEnd would never run, silently dropping the seek. Forcing
+    // minDistance to 0 makes a tap activate immediately, same as the old
+    // Pressable's onPress did.
+    .minDistance(0)
+    .onBegin((event) => {
+      if (duration <= 0) return;
+      runOnJS(setIsScrubbing)(true);
+      const fraction = clampFraction(event.x);
+      animatedProgress.value = fraction;
+      runOnJS(setScrubPreviewTime)(fraction * duration);
+    })
+    .onUpdate((event) => {
+      if (duration <= 0) return;
+      const fraction = clampFraction(event.x);
+      animatedProgress.value = fraction;
+      runOnJS(setScrubPreviewTime)(fraction * duration);
+    })
+    .onEnd((event) => {
+      if (duration <= 0) {
+        runOnJS(setIsScrubbing)(false);
+        return;
+      }
+      const fraction = clampFraction(event.x);
+      runOnJS(onSeek)(fraction * duration);
+      runOnJS(setIsScrubbing)(false);
+    })
+    .onFinalize(() => {
+      runOnJS(setIsScrubbing)(false);
+    });
 
   return (
     <View style={styles.playbackBar}>
@@ -148,22 +224,24 @@ function PlaybackBar({ isPlaying, liveTime, duration, onTogglePlay, onSeek }: Pl
         <Icon name={isPlaying ? "pause" : "play"} size={20} color={colors.text} />
       </Pressable>
 
-      <Pressable
-        accessibilityRole="adjustable"
-        accessibilityLabel="Playback position"
-        accessibilityHint="Tap a point on the bar to seek there for everyone"
-        style={styles.scrubberTrack}
-        onLayout={(e) => {
-          trackWidthRef.current = e.nativeEvent.layout.width;
-        }}
-        onPress={handleTrackPress}
-      >
-        <View style={[styles.scrubberFill, { width: `${progress * 100}%` }]} />
-        <View style={[styles.scrubberThumb, { left: `${progress * 100}%` }]} />
-      </Pressable>
+      <GestureDetector gesture={panGesture}>
+        <View
+          accessibilityRole="adjustable"
+          accessibilityLabel="Playback position"
+          accessibilityHint="Drag or tap a point on the bar to seek there for everyone"
+          style={styles.scrubberTrack}
+          onLayout={(e) => {
+            trackWidth.value = e.nativeEvent.layout.width;
+          }}
+        >
+          <Animated.View style={[styles.scrubberFill, fillStyle]} />
+          <Animated.View style={[styles.scrubberThumb, thumbStyle]} />
+        </View>
+      </GestureDetector>
 
       <Text style={styles.timeText}>
-        {formatTime(liveTime)} / {formatTime(duration)}
+        {formatTime(isScrubbing && scrubPreviewTime !== null ? scrubPreviewTime : liveTime)} /{" "}
+        {formatTime(duration)}
       </Text>
     </View>
   );
