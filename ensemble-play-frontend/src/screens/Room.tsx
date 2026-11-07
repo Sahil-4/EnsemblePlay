@@ -8,7 +8,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useShallow } from "zustand/react/shallow";
 import Clipboard from "@react-native-clipboard/clipboard";
@@ -38,6 +38,7 @@ import ConfirmSheet from "@components/ConfirmSheet/ConfirmSheet.tsx";
 import { useSocket } from "@hooks/useSocket.ts";
 import { useRoomSocket } from "@hooks/useRoomSocket.ts";
 import { useMediaPermissions } from "@hooks/useMediaPermissions.ts";
+import { useKeyboardPadding } from "@hooks/useKeyboardPadding.ts";
 import { useRoomStore } from "@store/roomStore.ts";
 import { usePlaybackStore } from "@store/playbackStore.ts";
 import { isPlayableUrl } from "../lib/isPlayableUrl.ts";
@@ -825,6 +826,8 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
   const [activeTab, setActiveTab] = useState<PanelTab>("viewers");
   const [chatSeenCount, setChatSeenCount] = useState(0);
   const chatScrollRef = useRef<ScrollView>(null);
+  const keyboardPadding = useKeyboardPadding();
+  const insets = useSafeAreaInsets();
 
   // Real, reproducible bug found on-device: `roomStore.messages` can contain
   // the exact same message twice. Root cause confirmed by elimination — a
@@ -977,8 +980,18 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
             onToggle={handleToggleReady}
           />
         </View>
-      ) : (
-        <View style={styles.panelBody}>
+      ) : null}
+
+      {activeTab === "chat" && (
+        <Animated.View
+          style={[styles.chatOverlay, { top: insets.top, bottom: insets.bottom }, keyboardPadding]}
+        >
+          <PanelTabs
+            active={activeTab}
+            viewersCount={uniqueViewers.length}
+            unreadCount={unreadCount}
+            onChange={setActiveTab}
+          />
           <ScrollView
             ref={chatScrollRef}
             style={styles.panelScroll}
@@ -996,7 +1009,7 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
             ))}
           </ScrollView>
           <ChatComposer onSend={handleSendMessage} />
-        </View>
+        </Animated.View>
       )}
 
       {exitConfirmVisible &&
@@ -1229,6 +1242,12 @@ const styles = StyleSheet.create({
   },
   panelScroll: {
     flex: 1,
+  },
+  chatOverlay: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    backgroundColor: colors.background,
   },
   sectionLabel: {
     fontFamily: fonts.body,
