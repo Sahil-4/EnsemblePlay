@@ -924,14 +924,23 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
   // the confirm sheet gets silently bypassed. This is additive, not a
   // replacement: `beforeRemove` still covers iOS swipe-back and any
   // programmatic back action, which `BackHandler` doesn't see at all.
+  // Declared before the back handler below, which reads it: a `const` used
+  // in an earlier effect's dependency array would be in its temporal dead zone.
+  const [activeTab, setActiveTab] = useState<PanelTab>("viewers");
+
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
       if (bypassRemoveRef.current) return false;
+      // The chat overlay covers the room, so back closes it before it can mean "leave".
+      if (activeTab === "chat") {
+        setActiveTab("viewers");
+        return true;
+      }
       setExitConfirmVisible(true);
       return true;
     });
     return () => subscription.remove();
-  }, []);
+  }, [activeTab]);
 
   useEffect(() => {
     if (!error) return;
@@ -943,7 +952,6 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
     clearRoomError();
   }, [error, clearRoomError]);
 
-  const [activeTab, setActiveTab] = useState<PanelTab>("viewers");
   const [chatSeenCount, setChatSeenCount] = useState(0);
   const chatScrollRef = useRef<ScrollView>(null);
   const keyboardPadding = useKeyboardPadding();
