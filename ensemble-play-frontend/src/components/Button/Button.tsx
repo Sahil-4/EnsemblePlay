@@ -98,12 +98,14 @@ function Button({
 }
 
 const styles = StyleSheet.create({
+  // No overflow: "hidden" here on purpose: on Android (RN 0.86, New Architecture) a
+  // clipping Pressable that swaps to an absolutely positioned child (the primary
+  // GradientFill) renders blank. GradientFill rounds its own corners instead.
   base: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    overflow: "hidden",
   },
   ghost: {
     backgroundColor: colors.surface2,
