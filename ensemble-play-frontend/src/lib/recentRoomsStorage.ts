@@ -34,5 +34,10 @@ async function addRecentRoom(roomCode: string): Promise<RecentRoomEntry[]> {
   return updated;
 }
 
-export { RECENT_ROOMS_KEY, MAX_RECENT_ROOMS, getRecentRooms, addRecentRoom };
+// Empties the device-local list only; the rooms themselves are not affected.
+async function clearRecentRooms(): Promise<void> {
+  await AsyncStorage.removeItem(RECENT_ROOMS_KEY);
+}
+
+export { RECENT_ROOMS_KEY, MAX_RECENT_ROOMS, getRecentRooms, addRecentRoom, clearRecentRooms };
 export type { RecentRoomEntry };

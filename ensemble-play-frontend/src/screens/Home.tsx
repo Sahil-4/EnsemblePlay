@@ -12,11 +12,17 @@ import Field from "@components/Field/Field.tsx";
 import Icon from "@components/Icon/Icon.tsx";
 import ConnStatus from "@components/ConnStatus/ConnStatus.tsx";
 import GradientFill from "@components/GradientFill/GradientFill.tsx";
+import ConfirmSheet from "@components/ConfirmSheet/ConfirmSheet.tsx";
 import { useSocket } from "@hooks/useSocket.ts";
 import { useRoomSocket } from "@hooks/useRoomSocket.ts";
 import { useRoomStore } from "@store/roomStore.ts";
 import { getPersistedAvatarColorIdx, getPersistedDisplayName } from "../lib/profileStorage.ts";
-import { addRecentRoom, getRecentRooms, RecentRoomEntry } from "../lib/recentRoomsStorage.ts";
+import {
+  addRecentRoom,
+  clearRecentRooms,
+  getRecentRooms,
+  RecentRoomEntry,
+} from "../lib/recentRoomsStorage.ts";
 
 type HomeScreenProps = NativeStackScreenProps<RootStackParamList, "Home">;
 
@@ -71,6 +77,7 @@ function Home({ navigation }: HomeScreenProps) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [clearConfirmVisible, setClearConfirmVisible] = useState(false);
 
   const awaitingCreateRef = useRef(false);
 
@@ -124,6 +131,12 @@ function Home({ navigation }: HomeScreenProps) {
       "create-room",
       passwordOn && password.trim() ? { displayName, password: password.trim() } : { displayName }
     );
+  };
+
+  const handleConfirmClear = async () => {
+    setClearConfirmVisible(false);
+    await clearRecentRooms();
+    setRecentRooms([]);
   };
 
   const connState = !socket ? "offline" : socket.connected ? "connected" : "connecting";
@@ -223,6 +236,11 @@ function Home({ navigation }: HomeScreenProps) {
 
         <View style={styles.recentHeader}>
           <Text style={styles.recentTitle}>Recent rooms</Text>
+          {recentRooms.length > 0 && (
+            <Button variant="ghost" small onPress={() => setClearConfirmVisible(true)}>
+              Clear all
+            </Button>
+          )}
         </View>
 
         {recentRooms.length === 0 ? (
@@ -245,6 +263,18 @@ function Home({ navigation }: HomeScreenProps) {
           ))
         )}
       </ScrollView>
+
+      {clearConfirmVisible && (
+        <ConfirmSheet
+          icon="alert"
+          title="Clear recent rooms?"
+          body="This only clears the list on this device. The rooms themselves are not affected."
+          confirmLabel="Clear"
+          danger={false}
+          onCancel={() => setClearConfirmVisible(false)}
+          onConfirm={handleConfirmClear}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -394,6 +424,9 @@ const styles = StyleSheet.create({
   recentHeader: {
     marginTop: 10,
     marginBottom: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   recentTitle: {
     fontFamily: fonts.display,
