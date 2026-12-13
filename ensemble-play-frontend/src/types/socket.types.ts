@@ -22,8 +22,21 @@ export type MessageData = {
   content: string;
 };
 
+export type VideoSourceType = "remote" | "local";
+
+/**
+ * A local source never carries a URL: the host's file URI is meaningless on
+ * other devices. sourceType is optional on the wire (older servers omit it).
+ */
+export type VideoSourcePayload =
+  | { sourceType?: "remote"; remoteURL: string }
+  | { sourceType: "local"; label: string; sizeBytes: number };
+
 export type PlaybackData = {
+  sourceType?: VideoSourceType;
   remoteURL: string | null;
+  label?: string | null;
+  sizeBytes?: number | null;
   isPlaying: boolean;
   currentTime: number;
   lastSynced: number | null;
@@ -54,7 +67,7 @@ export interface ClientToServerEvents {
   "viewer-unready": (payload: { roomId: string }, ack?: Ack) => void;
   "kick-viewer": (payload: { roomId: string; targetSocketId: string }, ack?: Ack) => void;
   "send-message": (payload: { roomId: string; messageContent: string }, ack?: Ack) => void;
-  "set-video-source": (payload: { roomId: string; remoteURL: string }, ack?: Ack) => void;
+  "set-video-source": (payload: { roomId: string } & VideoSourcePayload, ack?: Ack) => void;
   "get-playback-info": (payload: { roomId: string }, ack?: Ack) => void;
   play: (payload: { roomId: string; playbackTime: number }, ack?: Ack) => void;
   pause: (payload: { roomId: string; playbackTime: number }, ack?: Ack) => void;
@@ -79,7 +92,7 @@ export interface ServerToClientEvents {
     res: SocketResponse<{ newHost: { socketId: string; displayName: string } }>
   ) => void;
   "receive-message": (res: SocketResponse<{ message: MessageData }>) => void;
-  "set-video-source": (res: SocketResponse<{ remoteURL: string; serverTime: number }>) => void;
+  "set-video-source": (res: SocketResponse<VideoSourcePayload & { serverTime: number }>) => void;
   "get-playback-info": (res: SocketResponse<{ playback: PlaybackData }>) => void;
   play: (res: SocketResponse<{ playbackTime: number; serverTime: number }>) => void;
   pause: (res: SocketResponse<{ playbackTime: number; serverTime: number }>) => void;

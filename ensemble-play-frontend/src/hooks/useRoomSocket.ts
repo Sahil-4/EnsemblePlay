@@ -19,7 +19,8 @@ export function useRoomSocket(roomId: string | null): void {
   const displayName = useRoomStore((state) => state.displayName);
 
   const setPlayback = usePlaybackStore((state) => state.setPlayback);
-  const setRemoteURL = usePlaybackStore((state) => state.setRemoteURL);
+  const setSource = usePlaybackStore((state) => state.setSource);
+  const setPendingLocal = usePlaybackStore((state) => state.setPendingLocal);
   const setPlaying = usePlaybackStore((state) => state.setPlaying);
   const setCurrentTime = usePlaybackStore((state) => state.setCurrentTime);
   const setLastSynced = usePlaybackStore((state) => state.setLastSynced);
@@ -113,7 +114,7 @@ export function useRoomSocket(roomId: string | null): void {
       response
     ) => {
       if (!response.data) return;
-      setRemoteURL(response.data.remoteURL);
+      setSource(response.data);
     };
 
     const handleGetPlaybackInfo: Parameters<typeof socket.on<"get-playback-info">>[1] = (
@@ -144,6 +145,8 @@ export function useRoomSocket(roomId: string | null): void {
     };
 
     const handleError: Parameters<typeof socket.on<"error">>[1] = (response) => {
+      // The server rejected something; a host pick it never accepted must not stay "playing".
+      setPendingLocal(null);
       setError(response.error ?? response.data?.message ?? "Something went wrong");
     };
 
@@ -198,7 +201,8 @@ export function useRoomSocket(roomId: string | null): void {
     setError,
     setEndedReason,
     setPlayback,
-    setRemoteURL,
+    setSource,
+    setPendingLocal,
     setPlaying,
     setCurrentTime,
     setLastSynced,

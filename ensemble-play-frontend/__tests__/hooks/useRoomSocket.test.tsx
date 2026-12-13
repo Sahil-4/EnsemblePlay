@@ -771,3 +771,114 @@ describe("useRoomSocket — error", () => {
     expect(useRoomStore.getState().error).toBe("Something went wrong");
   });
 });
+
+// ─── local sources ───────────────────────────────────────────────────────────
+
+describe("useRoomSocket — local sources", () => {
+  const setup = async () => {
+    const { socket, handlers } = makeMockSocket();
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+    return handlers;
+  };
+
+  it("stores sourceType, label and sizeBytes from a local set-video-source and never a localUri", async () => {
+    const handlers = await setup();
+    await act(async () => {
+      handlers["set-video-source"]({
+        data: { sourceType: "local", label: "movie.mp4", sizeBytes: 4096, serverTime: 1 },
+      });
+    });
+    const state = usePlaybackStore.getState();
+    expect(state.sourceType).toBe("local");
+    expect(state.label).toBe("movie.mp4");
+    expect(state.sizeBytes).toBe(4096);
+    expect(state.remoteURL).toBeNull();
+    expect(state.localUri).toBeNull();
+  });
+
+  it("ignores any uri-like field the server might send", async () => {
+    const handlers = await setup();
+    await act(async () => {
+      handlers["set-video-source"]({
+        data: {
+          sourceType: "local",
+          label: "a.mp4",
+          sizeBytes: 1,
+          localUri: "content://evil",
+          remoteURL: "content://evil",
+          serverTime: 1,
+        },
+      });
+    });
+    expect(usePlaybackStore.getState().localUri).toBeNull();
+  });
+
+  it("a remote set-video-source replaces a previous local one and clears this device's pick", async () => {
+    const handlers = await setup();
+    await act(async () => {
+      handlers["set-video-source"]({
+        data: { sourceType: "local", label: "movie.mp4", sizeBytes: 4096, serverTime: 1 },
+      });
+    });
+    usePlaybackStore.getState().setLocalUri("content://picked/1");
+    await act(async () => {
+      handlers["set-video-source"]({
+        data: { remoteURL: "http://new-url.com/video.mp4", serverTime: 2 },
+      });
+    });
+    const state = usePlaybackStore.getState();
+    expect(state.sourceType).toBe("remote");
+    expect(state.remoteURL).toBe("http://new-url.com/video.mp4");
+    expect(state.label).toBeNull();
+    expect(state.sizeBytes).toBeNull();
+    expect(state.localUri).toBeNull();
+  });
+
+  it("the host's own echo keeps the pick it made", async () => {
+    const handlers = await setup();
+    usePlaybackStore
+      .getState()
+      .setPendingLocal({ uri: "content://host/1", label: "movie.mp4", sizeBytes: 4096 });
+    await act(async () => {
+      handlers["set-video-source"]({
+        data: { sourceType: "local", label: "movie.mp4", sizeBytes: 4096, serverTime: 1 },
+      });
+    });
+    expect(usePlaybackStore.getState().localUri).toBe("content://host/1");
+  });
+
+  it("an error event drops a pending host pick so it is never played", async () => {
+    const handlers = await setup();
+    usePlaybackStore
+      .getState()
+      .setPendingLocal({ uri: "content://host/1", label: "movie.mp4", sizeBytes: 4096 });
+    await act(async () => {
+      handlers.error({ error: "rejected", data: undefined });
+    });
+    expect(usePlaybackStore.getState().pendingLocal).toBeNull();
+    expect(usePlaybackStore.getState().localUri).toBeNull();
+  });
+
+  it("a late joiner gets sourceType, label and sizeBytes from room-join-success", async () => {
+    const handlers = await setup();
+    const room = makeRoom();
+    room.playbackInfo = {
+      sourceType: "local",
+      remoteURL: null,
+      label: "movie.mp4",
+      sizeBytes: 4096,
+      isPlaying: true,
+      currentTime: 200,
+      lastSynced: 5000,
+    };
+    await act(async () => {
+      handlers["room-join-success"]({ data: { room } });
+    });
+    const state = usePlaybackStore.getState();
+    expect(state.sourceType).toBe("local");
+    expect(state.label).toBe("movie.mp4");
+    expect(state.sizeBytes).toBe(4096);
+    expect(state.localUri).toBeNull();
+  });
+});

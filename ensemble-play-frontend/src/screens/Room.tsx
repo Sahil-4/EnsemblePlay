@@ -42,6 +42,7 @@ import { useKeyboardPadding } from "@hooks/useKeyboardPadding.ts";
 import { useRoomStore } from "@store/roomStore.ts";
 import { usePlaybackStore } from "@store/playbackStore.ts";
 import { isPlayableUrl } from "../lib/isPlayableUrl.ts";
+import { pickLocalVideo, type PickedVideo } from "../lib/pickLocalVideo.ts";
 import { getPersistedDisplayName } from "../lib/profileStorage.ts";
 
 const MAX_MESSAGE_LEN = 500;
@@ -248,16 +249,23 @@ function PlaybackBar({ isPlaying, liveTime, duration, onTogglePlay, onSeek }: Pl
   );
 }
 
+type HostSourceMode = "url" | "file";
+
 type HostUrlBarProps = {
-  currentURL: string | null;
+  /** What is currently set as the room's source, already formatted for display. */
+  nowPlaying: string | null;
   onSubmit: (url: string) => void;
+  onPickFile: () => void;
 };
 
 // Ported from rn-room.jsx's HostUrlBar — host-only, lets the host change the
 // source mid-room. `Field` has no inline-icon/compact-height slot to match
 // the mockup's single-row layout exactly; wrapped it with a `Button` in a
 // row instead of extending the primitive for this one screen.
-function HostUrlBar({ currentURL, onSubmit }: HostUrlBarProps) {
+// The URL/file switch is a plain two-option row: SegmentedControl's pill
+// style is sized for full-width controls, not an inline row above a field.
+function HostUrlBar({ nowPlaying, onSubmit, onPickFile }: HostUrlBarProps) {
+  const [mode, setMode] = useState<HostSourceMode>("url");
   const [value, setValue] = useState("");
   const valid = isPlayableUrl(value);
 
@@ -269,28 +277,52 @@ function HostUrlBar({ currentURL, onSubmit }: HostUrlBarProps) {
 
   return (
     <View style={styles.hostUrlBar}>
-      <View style={styles.hostUrlRow}>
-        <View style={styles.hostUrlField}>
-          <Field
-            mono
-            value={value}
-            onChangeText={setValue}
-            placeholder="Enter video URL…"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-        </View>
-        <Button variant="primary" disabled={!valid} onPress={handleSubmit}>
-          Set
-        </Button>
+      <View style={styles.hostModeRow}>
+        {(["url", "file"] as const).map((option) => (
+          <Pressable
+            key={option}
+            accessibilityRole="button"
+            accessibilityLabel={option === "url" ? "Enter URL" : "Pick local file"}
+            accessibilityHint="Chooses how to set the room's video"
+            accessibilityState={{ selected: mode === option }}
+            onPress={() => setMode(option)}
+            style={[styles.hostModeOption, mode === option && styles.hostModeOptionActive]}
+          >
+            <Text style={[styles.hostModeLabel, mode === option && styles.hostModeLabelActive]}>
+              {option === "url" ? "Enter URL" : "Pick local file"}
+            </Text>
+          </Pressable>
+        ))}
       </View>
 
-      {currentURL && (
+      {mode === "url" ? (
+        <View style={styles.hostUrlRow}>
+          <View style={styles.hostUrlField}>
+            <Field
+              mono
+              value={value}
+              onChangeText={setValue}
+              placeholder="Enter video URL…"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+          </View>
+          <Button variant="primary" disabled={!valid} onPress={handleSubmit}>
+            Set
+          </Button>
+        </View>
+      ) : (
+        <Button variant="soft" fullWidth onPress={onPickFile}>
+          Choose a video file
+        </Button>
+      )}
+
+      {nowPlaying && (
         <View style={styles.nowPlayingRow}>
           <Icon name="check" size={12} color={colors.online} />
           <Text style={styles.nowPlayingLabel}>Now playing:</Text>
           <Text style={styles.nowPlayingValue} numberOfLines={1}>
-            {currentURL}
+            {nowPlaying}
           </Text>
         </View>
       )}
@@ -605,14 +637,24 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
   }, [viewers]);
 
   const clearPlayback = usePlaybackStore((state) => state.clearPlayback);
+  const setLocalUri = usePlaybackStore((state) => state.setLocalUri);
+  const setPendingLocal = usePlaybackStore((state) => state.setPendingLocal);
   const {
+    sourceType,
     remoteURL,
+    label,
+    sizeBytes,
+    localUri,
     isPlaying,
     lastSynced,
     currentTime: syncedTime,
   } = usePlaybackStore(
     useShallow((state) => ({
+      sourceType: state.sourceType,
       remoteURL: state.remoteURL,
+      label: state.label,
+      sizeBytes: state.sizeBytes,
+      localUri: state.localUri,
       isPlaying: state.isPlaying,
       lastSynced: state.lastSynced,
       currentTime: state.currentTime,
@@ -670,11 +712,16 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
   const [liveTime, setLiveTime] = useState(0);
   const [duration, setDuration] = useState(0);
 
+  // A local source plays this device's own pick, not a synced URL, so every
+  // gate that used to key on `remoteURL` keys on the URI actually being played.
+  const effectiveUri = sourceType === "local" ? localUri : remoteURL;
+  const needsLocalPick = sourceType === "local" && !localUri;
+
   useEffect(() => {
     setPlayerStatus("idle");
     setLiveTime(0);
     setDuration(0);
-  }, [remoteURL]);
+  }, [effectiveUri]);
 
   // Hard-corrects drift whenever a real remote play/pause/seek event lands
   // (useRoomSocket's handlers now call setLastSynced for exactly this) —
@@ -693,19 +740,30 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
     return () => clearInterval(interval);
   }, [expiresAt]);
 
-  const videoBlockState = !remoteURL
-    ? "empty"
-    : playerStatus === "error"
-      ? "error"
-      : playerStatus !== "ready"
-        ? "loading"
-        : isPlaying
-          ? "playing"
-          : "paused";
+  const videoBlockState = needsLocalPick
+    ? "pick"
+    : !effectiveUri
+      ? "empty"
+      : playerStatus === "error"
+        ? "error"
+        : playerStatus !== "ready"
+          ? "loading"
+          : isPlaying
+            ? "playing"
+            : "paused";
 
   const handleLoad = (data: OnLoadData) => {
     setDuration(data.duration);
     setPlayerStatus("ready");
+    // The last sync event fired before this player existed (a late pick or
+    // join), so the file would otherwise start at 0:00. Catch up once to where
+    // the room is now: synced time plus however long it has been playing.
+    const elapsed = isPlaying && lastSynced !== null ? (Date.now() - lastSynced) / 1000 : 0;
+    const roomTime = Math.min(syncedTime + Math.max(0, elapsed), data.duration);
+    if (roomTime > 0) {
+      videoRef.current?.seek(roomTime);
+      setLiveTime(roomTime);
+    }
   };
 
   const handleProgress = (data: OnProgressData) => {
@@ -727,8 +785,70 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
   };
 
   const handleSetSource = (url: string) => {
-    socket?.emit("set-video-source", { roomId, remoteURL: url });
+    socket?.emit("set-video-source", { roomId, sourceType: "remote", remoteURL: url });
   };
+
+  // Host: the URI stays on this device. Only label + size go to the server,
+  // and the pick is held as pending until the server's echo accepts it.
+  const handleHostPickFile = async () => {
+    let file: PickedVideo | null;
+    try {
+      file = await pickLocalVideo();
+    } catch {
+      Toast.show({ type: "default", text1: "Couldn't open the file picker" });
+      return;
+    }
+    if (!file) return;
+    if (!file.name || !file.size || file.size <= 0) {
+      Toast.show({
+        type: "default",
+        text1: "Can't share this file",
+        text2: "Its name or size couldn't be read.",
+      });
+      return;
+    }
+    setPendingLocal({ uri: file.uri, label: file.name, sizeBytes: file.size });
+    socket?.emit("set-video-source", {
+      roomId,
+      sourceType: "local",
+      label: file.name,
+      sizeBytes: file.size,
+    });
+  };
+
+  // A different size usually means a different encode of the "same" video, so
+  // warn — but never block: the user can always play their file anyway.
+  const [sizeMismatch, setSizeMismatch] = useState<PickedVideo | null>(null);
+
+  const handlePickOwnCopy = async () => {
+    let file: PickedVideo | null;
+    try {
+      file = await pickLocalVideo();
+    } catch {
+      Toast.show({ type: "default", text1: "Couldn't open the file picker" });
+      return;
+    }
+    if (!file) return;
+    // An unknown size can't be compared, so it proceeds without a warning.
+    if (file.size !== null && sizeBytes !== null && file.size !== sizeBytes) {
+      setSizeMismatch(file);
+      return;
+    }
+    setLocalUri(file.uri);
+  };
+
+  const handleUseAnyway = () => {
+    if (sizeMismatch) setLocalUri(sizeMismatch.uri);
+    setSizeMismatch(null);
+  };
+
+  const handlePickAgain = () => {
+    setSizeMismatch(null);
+    handlePickOwnCopy();
+  };
+
+  const nowPlayingLabel =
+    sourceType === "local" ? (label ? `Local file: ${label}` : null) : remoteURL;
 
   const handleCopyCode = () => {
     Clipboard.setString(roomId);
@@ -929,7 +1049,9 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
       <VideoBlock
         state={videoBlockState}
         isHost={isHost}
-        remoteURL={remoteURL}
+        remoteURL={effectiveUri}
+        pickLabel={label}
+        onPickFile={handlePickOwnCopy}
         paused={!isPlaying}
         videoRef={videoRef}
         onLoad={handleLoad}
@@ -949,7 +1071,13 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
         onSeek={handleSeek}
       />
 
-      {isHost && <HostUrlBar currentURL={remoteURL} onSubmit={handleSetSource} />}
+      {isHost && (
+        <HostUrlBar
+          nowPlaying={nowPlayingLabel}
+          onSubmit={handleSetSource}
+          onPickFile={handleHostPickFile}
+        />
+      )}
 
       <PanelTabs
         active={activeTab}
@@ -1038,6 +1166,19 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
             onConfirm={handleConfirmExit}
           />
         ))}
+
+      {sizeMismatch && (
+        <ConfirmSheet
+          icon="alert"
+          title="File size doesn't match"
+          body="This file's size doesn't match the host's — playback may drift."
+          cancelLabel="Pick again"
+          confirmLabel="Use anyway"
+          danger={false}
+          onCancel={handlePickAgain}
+          onConfirm={handleUseAnyway}
+        />
+      )}
 
       {kickTarget && (
         <ConfirmSheet
@@ -1171,6 +1312,30 @@ const styles = StyleSheet.create({
   },
   hostUrlField: {
     flex: 1,
+  },
+  hostModeRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 10,
+  },
+  hostModeOption: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  hostModeOptionActive: {
+    backgroundColor: colors.surface3,
+    borderColor: colors.brand,
+  },
+  hostModeLabel: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    color: colors.text3,
+  },
+  hostModeLabelActive: {
+    color: colors.text,
   },
   nowPlayingRow: {
     flexDirection: "row",

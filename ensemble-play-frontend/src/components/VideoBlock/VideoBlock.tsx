@@ -5,11 +5,14 @@ import Video, { OnLoadData, OnProgressData, OnVideoErrorData, VideoRef } from "r
 import { colors, fonts, withAlpha } from "@constants/theme.ts";
 import Icon from "../Icon/Icon.tsx";
 import Chip from "../Chip/Chip.tsx";
+import Button from "../Button/Button.tsx";
 
 // "empty" (screens-2.jsx's VideoBlock) was the only state through Phase 6.
 // Phase 8a adds the real player states from rn-room.jsx's VideoArea —
 // additive, same pattern as Button's `light` variant and Chip's `onPress`.
-type VideoBlockState = "empty" | "loading" | "playing" | "paused" | "error";
+// "pick" (local-file sources): the host chose a file this device doesn't have
+// a pick for yet, so there is nothing to play until the user picks their copy.
+type VideoBlockState = "empty" | "loading" | "playing" | "paused" | "error" | "pick";
 
 type VideoBlockProps = {
   state: VideoBlockState;
@@ -21,6 +24,8 @@ type VideoBlockProps = {
   onProgress?: (data: OnProgressData) => void;
   onError?: (data: OnVideoErrorData) => void;
   watchingCount?: number;
+  pickLabel?: string | null;
+  onPickFile?: () => void;
   // Background-playback brief: both gate react-native-video's bundled Android
   // foreground-service support (confirmed via its native source —
   // `showNotificationControls` is the literal switch that starts the
@@ -63,6 +68,8 @@ function VideoBlock({
   onProgress,
   onError,
   watchingCount,
+  pickLabel,
+  onPickFile,
   playInBackground,
   showNotificationControls,
   roomId,
@@ -122,6 +129,18 @@ function VideoBlock({
               ? "Paste a URL below to start the show"
               : "Waiting for the host to pick something"}
           </Text>
+        </View>
+      )}
+
+      {state === "pick" && (
+        <View style={[StyleSheet.absoluteFill, styles.centerState, styles.loadingBackdrop]}>
+          <Icon name="play" size={24} color={colors.text2} />
+          <Text style={styles.emptyText} numberOfLines={3}>
+            {`Host selected ${pickLabel ?? "a file"} — pick your copy`}
+          </Text>
+          <Button variant="primary" small onPress={onPickFile}>
+            Pick your copy
+          </Button>
         </View>
       )}
 

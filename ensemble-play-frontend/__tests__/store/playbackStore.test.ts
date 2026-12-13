@@ -266,3 +266,143 @@ describe("playbackStore — clearPlayback", () => {
     expect(usePlaybackStore.getState().remoteURL).toBeNull();
   });
 });
+
+describe("playbackStore — local sources", () => {
+  const localSource = { sourceType: "local", label: "movie.mp4", sizeBytes: 4096 } as const;
+
+  it("defaults to a remote source with no local state", () => {
+    const state = usePlaybackStore.getState();
+    expect(state.sourceType).toBe("remote");
+    expect(state.label).toBeNull();
+    expect(state.sizeBytes).toBeNull();
+    expect(state.localUri).toBeNull();
+    expect(state.pendingLocal).toBeNull();
+  });
+
+  it("setPlayback treats a missing sourceType (older server) as remote", () => {
+    usePlaybackStore.getState().setPlayback(mockPlaybackData());
+    expect(usePlaybackStore.getState().sourceType).toBe("remote");
+  });
+
+  it("setPlayback carries sourceType, label and sizeBytes for late joiners", () => {
+    usePlaybackStore
+      .getState()
+      .setPlayback(
+        mockPlaybackData({ ...localSource, remoteURL: null, currentTime: 200, isPlaying: true })
+      );
+    const state = usePlaybackStore.getState();
+    expect(state.sourceType).toBe("local");
+    expect(state.remoteURL).toBeNull();
+    expect(state.label).toBe("movie.mp4");
+    expect(state.sizeBytes).toBe(4096);
+    expect(state.localUri).toBeNull();
+  });
+
+  it("setSource(local) never sets localUri", () => {
+    usePlaybackStore.getState().setSource(localSource);
+    expect(usePlaybackStore.getState().localUri).toBeNull();
+  });
+
+  it("a remote source clears a previous local source and this device's pick", () => {
+    const store = usePlaybackStore.getState();
+    store.setSource(localSource);
+    store.setLocalUri("content://picked/1");
+    store.setSource({ sourceType: "remote", remoteURL: "http://x.com/v.mp4" });
+    const state = usePlaybackStore.getState();
+    expect(state.sourceType).toBe("remote");
+    expect(state.remoteURL).toBe("http://x.com/v.mp4");
+    expect(state.label).toBeNull();
+    expect(state.sizeBytes).toBeNull();
+    expect(state.localUri).toBeNull();
+  });
+
+  it("setRemoteURL also clears local source state", () => {
+    const store = usePlaybackStore.getState();
+    store.setSource(localSource);
+    store.setLocalUri("content://picked/1");
+    store.setRemoteURL("http://x.com/v.mp4");
+    const state = usePlaybackStore.getState();
+    expect(state.sourceType).toBe("remote");
+    expect(state.localUri).toBeNull();
+    expect(state.label).toBeNull();
+  });
+
+  it("a different local file from the host clears this device's pick", () => {
+    const store = usePlaybackStore.getState();
+    store.setSource(localSource);
+    store.setLocalUri("content://picked/1");
+    store.setSource({ sourceType: "local", label: "other.mp4", sizeBytes: 99 });
+    expect(usePlaybackStore.getState().localUri).toBeNull();
+  });
+
+  it("the same local file announced again keeps this device's pick", () => {
+    const store = usePlaybackStore.getState();
+    store.setSource(localSource);
+    store.setLocalUri("content://picked/1");
+    store.setSource(localSource);
+    expect(usePlaybackStore.getState().localUri).toBe("content://picked/1");
+  });
+
+  it("promotes a matching pending host pick to localUri on the server echo", () => {
+    const store = usePlaybackStore.getState();
+    store.setPendingLocal({ uri: "content://host/1", label: "movie.mp4", sizeBytes: 4096 });
+    expect(usePlaybackStore.getState().localUri).toBeNull();
+    store.setSource(localSource);
+    const state = usePlaybackStore.getState();
+    expect(state.localUri).toBe("content://host/1");
+    expect(state.pendingLocal).toBeNull();
+  });
+
+  it("does not promote a pending pick when the echo is for a different file", () => {
+    const store = usePlaybackStore.getState();
+    store.setPendingLocal({ uri: "content://host/1", label: "movie.mp4", sizeBytes: 4096 });
+    store.setSource({ sourceType: "local", label: "someone-else.mp4", sizeBytes: 1 });
+    const state = usePlaybackStore.getState();
+    expect(state.localUri).toBeNull();
+    expect(state.pendingLocal).toBeNull();
+  });
+
+  it("clearPlayback resets local state", () => {
+    const store = usePlaybackStore.getState();
+    store.setSource(localSource);
+    store.setLocalUri("content://picked/1");
+    store.setPendingLocal({ uri: "x", label: "a", sizeBytes: 1 });
+    store.clearPlayback();
+    const state = usePlaybackStore.getState();
+    expect(state.sourceType).toBe("remote");
+    expect(state.localUri).toBeNull();
+    expect(state.pendingLocal).toBeNull();
+  });
+});
+
+describe("playbackStore — position on source change", () => {
+  it("resets the synced position when the source changes", () => {
+    const store = usePlaybackStore.getState();
+    store.setSource({ sourceType: "remote", remoteURL: "http://a.com/a.mp4" });
+    store.setCurrentTime(25);
+    store.setLastSynced(1);
+    store.setSource({ sourceType: "remote", remoteURL: "http://b.com/b.mp4" });
+    const state = usePlaybackStore.getState();
+    expect(state.currentTime).toBe(0);
+    expect(state.lastSynced).toBeGreaterThan(1);
+  });
+
+  it("resets the position when switching between local and remote", () => {
+    const store = usePlaybackStore.getState();
+    store.setSource({ sourceType: "local", label: "a.mp4", sizeBytes: 5 });
+    store.setCurrentTime(45);
+    store.setSource({ sourceType: "remote", remoteURL: "http://b.com/b.mp4" });
+    expect(usePlaybackStore.getState().currentTime).toBe(0);
+  });
+
+  it("keeps the position when the same source is announced again", () => {
+    const store = usePlaybackStore.getState();
+    store.setSource({ sourceType: "local", label: "a.mp4", sizeBytes: 5 });
+    store.setCurrentTime(45);
+    store.setLastSynced(7);
+    store.setSource({ sourceType: "local", label: "a.mp4", sizeBytes: 5 });
+    const state = usePlaybackStore.getState();
+    expect(state.currentTime).toBe(45);
+    expect(state.lastSynced).toBe(7);
+  });
+});

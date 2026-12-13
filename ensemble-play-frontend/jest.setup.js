@@ -14,6 +14,13 @@ jest.mock("@react-native-clipboard/clipboard", () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require("@react-native-clipboard/clipboard/jest/clipboard-mock")
 );
+jest.mock("@react-native-documents/picker", () => ({
+  pick: jest.fn(),
+  keepLocalCopy: jest.fn(),
+  types: { video: "video/*" },
+  errorCodes: { OPERATION_CANCELED: "OPERATION_CANCELED" },
+  isErrorWithCode: () => false,
+}));
 jest.mock("react-native-permissions", () =>
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require("react-native-permissions/mock")
