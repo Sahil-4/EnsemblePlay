@@ -9,7 +9,9 @@ export type AdminRoomSummary = {
   host: { socketId: string; displayName: string; joinedAt: number };
   viewers: Array<{ socketId: string; displayName: string; joinedAt: number; isReady: boolean }>;
   playback: {
+    sourceType: "remote" | "local";
     remoteURL: string | null;
+    label: string | null;
     isPlaying: boolean;
     currentTime: number;
     lastSynced: number | null;
@@ -42,7 +44,9 @@ class AdminService {
         isReady: v.getIsReady(),
       })),
       playback: {
+        sourceType: room.getPlaybackInfo().sourceType,
         remoteURL: room.getPlaybackInfo().getRemoteURL(),
+        label: room.getPlaybackInfo().label,
         isPlaying: room.getPlaybackInfo().getIsPlaying(),
         currentTime: room.getPlaybackInfo().getCurrentTime(),
         lastSynced: room.getPlaybackInfo().getLastSynced(),

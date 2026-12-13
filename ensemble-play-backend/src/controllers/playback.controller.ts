@@ -26,14 +26,15 @@ class PlaybackController {
     if (!emitValidationError(socket, validation)) return;
 
     try {
-      const result = this.service.setVideoSource(validation.data.roomId, validation.data.remoteURL);
+      const { roomId, ...source } = validation.data;
+      const result = this.service.setVideoSource(roomId, source);
       const response = successResponse(result);
       io.to(validation.data.roomId).emit(EVENTS.SET_VIDEO_SOURCE, response);
       if (typeof ack === "function") ack(response);
       logger.info("video source set", {
         roomId: validation.data.roomId,
         socketId: socket.id,
-        remoteURL: validation.data.remoteURL,
+        sourceType: source.sourceType,
       });
     } catch (error) {
       emitControllerError(socket, error);

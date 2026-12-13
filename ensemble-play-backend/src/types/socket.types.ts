@@ -3,6 +3,7 @@ import type Room from "../models/Room.js";
 import type Viewer from "../models/Viewer.js";
 import type Message from "../models/Message.js";
 import type Playback from "../models/Playback.js";
+import type { VideoSource } from "../models/Playback.js";
 import type { SocketResponse } from "../dto/socket-response.dto.js";
 import type {
   CreateRoomDTO,
@@ -56,9 +57,7 @@ export interface ServerToClientEvents {
     res: SocketResponse<{ newHost: { socketId: string; displayName: string } }>,
   ) => void;
   [EVENTS.RECEIVE_MESSAGE]: (res: SocketResponse<{ message: Message }>) => void;
-  [EVENTS.SET_VIDEO_SOURCE]: (
-    res: SocketResponse<{ remoteURL: string; serverTime: number }>,
-  ) => void;
+  [EVENTS.SET_VIDEO_SOURCE]: (res: SocketResponse<VideoSource & { serverTime: number }>) => void;
   [EVENTS.GET_PLAYBACK_INFO]: (res: SocketResponse<{ playback: Playback }>) => void;
   [EVENTS.PLAY]: (res: SocketResponse<{ playbackTime: number; serverTime: number }>) => void;
   [EVENTS.PAUSE]: (res: SocketResponse<{ playbackTime: number; serverTime: number }>) => void;

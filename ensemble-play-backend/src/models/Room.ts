@@ -1,4 +1,5 @@
 import Playback from "./Playback.js";
+import type { VideoSource } from "./Playback.js";
 import type Message from "./Message.js";
 import type Viewer from "./Viewer.js";
 import { getRoomCode } from "../utils/index.js";
@@ -57,6 +58,11 @@ class Room {
 
   setPlaybackRemoteURL(remoteURL: string) {
     this.playbackInfo.setRemoteURL(remoteURL);
+    return this;
+  }
+
+  setPlaybackSource(source: VideoSource) {
+    this.playbackInfo.setSource(source);
     return this;
   }
 

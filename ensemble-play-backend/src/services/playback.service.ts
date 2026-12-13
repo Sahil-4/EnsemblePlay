@@ -1,4 +1,5 @@
 import type Playback from "../models/Playback.js";
+import type { VideoSource } from "../models/Playback.js";
 import type { RoomRepository } from "../repositories/room.repository.js";
 import { roomRepository } from "../repositories/room.repository.js";
 import { SERVICE_ERROR, ServiceError } from "./errors.js";
@@ -6,15 +7,15 @@ import { SERVICE_ERROR, ServiceError } from "./errors.js";
 class PlaybackService {
   constructor(private readonly rooms: RoomRepository) {}
 
-  setVideoSource(roomId: string, remoteURL: string): { remoteURL: string; serverTime: number } {
+  setVideoSource(roomId: string, source: VideoSource): VideoSource & { serverTime: number } {
     const room = this.rooms.get(roomId);
     if (!room) {
       throw new ServiceError(SERVICE_ERROR.ROOM_NOT_FOUND, "room not found");
     }
 
-    room.setPlaybackRemoteURL(remoteURL);
+    room.setPlaybackSource(source);
 
-    return { remoteURL, serverTime: Date.now() };
+    return { ...source, serverTime: Date.now() };
   }
 
   getPlaybackInfo(roomId: string): { playback: Playback } {

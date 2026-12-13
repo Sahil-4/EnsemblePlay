@@ -28,22 +28,42 @@ describe("PlaybackService", () => {
   });
 
   describe("setVideoSource", () => {
-    it("sets the remoteURL on the room's playback", () => {
-      const url = "https://example.com/video.mp4";
-      service.setVideoSource(room.getRoomId(), url);
-      expect(room.getPlaybackInfo().getRemoteURL()).toBe(url);
+    const remote = { sourceType: "remote", remoteURL: "https://example.com/video.mp4" } as const;
+    const local = { sourceType: "local", label: "movie.mp4", sizeBytes: 4096 } as const;
+
+    it("sets the remote source on the room's playback", () => {
+      service.setVideoSource(room.getRoomId(), remote);
+      expect(room.getPlaybackInfo().getRemoteURL()).toBe(remote.remoteURL);
+      expect(room.getPlaybackInfo().sourceType).toBe("remote");
     });
 
-    it("returns the remoteURL and a serverTime timestamp", () => {
-      const url = "https://example.com/video.mp4";
+    it("sets a local source without a remoteURL", () => {
+      service.setVideoSource(room.getRoomId(), local);
+      const pb = room.getPlaybackInfo();
+      expect(pb.sourceType).toBe("local");
+      expect(pb.remoteURL).toBeNull();
+      expect(pb.label).toBe("movie.mp4");
+      expect(pb.sizeBytes).toBe(4096);
+    });
+
+    it("returns the source and a serverTime timestamp", () => {
       const before = Date.now();
-      const result = service.setVideoSource(room.getRoomId(), url);
-      expect(result.remoteURL).toBe(url);
+      const result = service.setVideoSource(room.getRoomId(), local);
+      expect(result).toMatchObject(local);
       expect(result.serverTime).toBeGreaterThanOrEqual(before);
     });
 
+    it("switching local -> remote clears the local fields", () => {
+      service.setVideoSource(room.getRoomId(), local);
+      service.setVideoSource(room.getRoomId(), remote);
+      const pb = room.getPlaybackInfo();
+      expect(pb.label).toBeNull();
+      expect(pb.sizeBytes).toBeNull();
+      expect(pb.remoteURL).toBe(remote.remoteURL);
+    });
+
     it("throws ROOM_NOT_FOUND for an unknown room", () => {
-      expect(() => service.setVideoSource("bad-room", "url")).toThrow(ServiceError);
+      expect(() => service.setVideoSource("bad-room", remote)).toThrow(ServiceError);
     });
   });
 

@@ -229,7 +229,7 @@ function adminHTML(): string {
     }
 
     function playbackBadge(pb) {
-      if (!pb.remoteURL) return '<span class="badge badge-no-src">No source</span>';
+      if (!pb.remoteURL && !pb.label) return '<span class="badge badge-no-src">No source</span>';
       if (pb.isPlaying) return '<span class="badge badge-playing">▶ Playing at ' + fmt(pb.currentTime) + '</span>';
       return '<span class="badge badge-paused">⏸ Paused at ' + fmt(pb.currentTime) + '</span>';
     }
@@ -262,7 +262,7 @@ function adminHTML(): string {
               <div class="info-row"><span class="key">Joined</span><span class="val">\${new Date(room.host.joinedAt).toLocaleTimeString()}</span></div>
               <br/>
               <div class="section-title">Playback</div>
-              <div class="info-row"><span class="key">Source</span><span class="val">\${room.playback.remoteURL ? esc(room.playback.remoteURL) : '—'}</span></div>
+              <div class="info-row"><span class="key">Source</span><span class="val">\${room.playback.remoteURL ? esc(room.playback.remoteURL) : room.playback.label ? 'Local file: ' + esc(room.playback.label) : '—'}</span></div>
               <div class="info-row"><span class="key">Last synced</span><span class="val">\${room.playback.lastSynced ? new Date(room.playback.lastSynced).toLocaleTimeString() : '—'}</span></div>
             </div>
             <div>

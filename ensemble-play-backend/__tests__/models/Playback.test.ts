@@ -8,7 +8,10 @@ describe("Playback", () => {
   });
 
   it("initializes with default values", () => {
+    expect(playback.sourceType).toBe("remote");
     expect(playback.remoteURL).toBeNull();
+    expect(playback.label).toBeNull();
+    expect(playback.sizeBytes).toBeNull();
     expect(playback.isPlaying).toBe(false);
     expect(playback.currentTime).toBe(0);
     expect(playback.lastSynced).toBeNull();
@@ -22,6 +25,35 @@ describe("Playback", () => {
 
     it("returns this for chaining", () => {
       expect(playback.setRemoteURL("url")).toBe(playback);
+    });
+  });
+
+  describe("setSource", () => {
+    it("stores a local source with no remoteURL", () => {
+      playback.setSource({ sourceType: "local", label: "movie.mp4", sizeBytes: 1234 });
+      expect(playback.sourceType).toBe("local");
+      expect(playback.remoteURL).toBeNull();
+      expect(playback.label).toBe("movie.mp4");
+      expect(playback.sizeBytes).toBe(1234);
+    });
+
+    it("a remote source replaces a previous local one", () => {
+      playback.setSource({ sourceType: "local", label: "movie.mp4", sizeBytes: 1234 });
+      playback.setSource({ sourceType: "remote", remoteURL: "https://example.com/v.mp4" });
+      expect(playback.sourceType).toBe("remote");
+      expect(playback.remoteURL).toBe("https://example.com/v.mp4");
+      expect(playback.label).toBeNull();
+      expect(playback.sizeBytes).toBeNull();
+    });
+
+    it("a local source replaces a previous remote one", () => {
+      playback.setSource({ sourceType: "remote", remoteURL: "https://example.com/v.mp4" });
+      playback.setSource({ sourceType: "local", label: "a.mp4", sizeBytes: 5 });
+      expect(playback.remoteURL).toBeNull();
+    });
+
+    it("returns this for chaining", () => {
+      expect(playback.setSource({ sourceType: "local", label: "a", sizeBytes: 1 })).toBe(playback);
     });
   });
 

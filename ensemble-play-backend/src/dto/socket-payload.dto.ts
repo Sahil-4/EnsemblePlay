@@ -37,10 +37,16 @@ export type SendMessageDTO = {
   messageContent: string;
 };
 
-export type SetVideoSourceDTO = {
-  roomId: string;
-  remoteURL: string;
-};
+export type VideoSourceType = "remote" | "local";
+
+/** A local source carries no URL: the host's file URI is meaningless on other devices. */
+export type VideoSourceDTO =
+  | { sourceType: "remote"; remoteURL: string }
+  | { sourceType: "local"; label: string; sizeBytes: number };
+
+export type SetVideoSourceDTO = { roomId: string } & VideoSourceDTO;
+
+export const MAX_LOCAL_LABEL_LEN = 255;
 
 export type GetPlaybackInfoDTO = {
   roomId: string;
@@ -94,6 +100,14 @@ const validateNonNegativeNumber = (value: unknown, field: string): ValidationRes
 
   if (value < 0) {
     return { success: false, error: `${field} must be non-negative` };
+  }
+
+  return { success: true, data: value };
+};
+
+const validatePositiveInteger = (value: unknown, field: string): ValidationResult<number> => {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) {
+    return { success: false, error: `${field} must be a positive integer` };
   }
 
   return { success: true, data: value };
@@ -216,10 +230,37 @@ export const validateSetVideoSourceDTO = (
 
   const record = payload as Record<string, unknown>;
 
+  // Older clients omit sourceType; treat them as remote-URL sources.
+  const sourceType = record.sourceType ?? "remote";
+  if (sourceType !== "remote" && sourceType !== "local") {
+    return { success: false, error: 'sourceType must be "remote" or "local"' };
+  }
+
+  if (sourceType === "local") {
+    const label = validateString(record.label, "label", 1, MAX_LOCAL_LABEL_LEN);
+    if (!label.success) return label;
+
+    const sizeBytes = validatePositiveInteger(record.sizeBytes, "sizeBytes");
+    if (!sizeBytes.success) return sizeBytes;
+
+    return {
+      success: true,
+      data: {
+        roomId: room.data.roomId,
+        sourceType: "local",
+        label: label.data,
+        sizeBytes: sizeBytes.data,
+      },
+    };
+  }
+
   const remoteURL = validateString(record.remoteURL, "remoteURL", 1, config.maxRemoteUrlLen);
   if (!remoteURL.success) return remoteURL;
 
-  return { success: true, data: { roomId: room.data.roomId, remoteURL: remoteURL.data } };
+  return {
+    success: true,
+    data: { roomId: room.data.roomId, sourceType: "remote", remoteURL: remoteURL.data },
+  };
 };
 
 export const validateGetPlaybackInfoDTO = (
