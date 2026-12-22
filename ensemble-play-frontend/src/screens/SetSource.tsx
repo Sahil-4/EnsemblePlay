@@ -14,13 +14,15 @@ import Icon from "@components/Icon/Icon.tsx";
 import Avatar from "@components/Avatar/Avatar.tsx";
 import { useSocket } from "@hooks/useSocket.ts";
 import { useRoomStore } from "@store/roomStore.ts";
+import { usePlaybackStore, type PendingLocalPick } from "@store/playbackStore.ts";
+import { formatFileSize, pickHostVideo } from "../lib/pickHostVideo.ts";
 import { isPlayableUrl } from "../lib/isPlayableUrl.ts";
 
 type SetSourceScreenProps = NativeStackScreenProps<RootStackParamList, "SetSource">;
 
 // Ported from screens-2.jsx's ScreenSetSource — host-only "pick a video"
-// screen shown right after room creation. Paste-URL tab is fully functional;
-// From-device tab is visible but disabled, per plan §11 (already settled).
+// screen shown right after room creation. The source is either a pasted URL or a
+// video on this device, of which only the name and size are sent to the server.
 //
 // Dropped/simplified from the source (flagged, not silent):
 // - The source's literal "Room X18C53 · 3 friends waiting" subtitle and the
@@ -49,6 +51,8 @@ function SetSource({ route, navigation }: SetSourceScreenProps) {
 
   const [activeTab, setActiveTab] = useState("url");
   const [url, setUrl] = useState("");
+  const [pickedFile, setPickedFile] = useState<PendingLocalPick | null>(null);
+  const setPendingLocal = usePlaybackStore((state) => state.setPendingLocal);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -79,7 +83,19 @@ function SetSource({ route, navigation }: SetSourceScreenProps) {
   const clientError = url.trim().length > 0 && !urlValid ? "Enter a valid http(s) link" : undefined;
   const fieldError = submitError ?? clientError;
 
-  const canSubmit = urlValid && !submitting;
+  const canSubmit = (activeTab === "file" ? pickedFile !== null : urlValid) && !submitting;
+
+  const handleTabChange = (tab: string) => {
+    setActiveTab(tab);
+    setSubmitError(null);
+  };
+
+  const handlePickFile = async () => {
+    const pick = await pickHostVideo();
+    if (!pick) return;
+    setPickedFile(pick);
+    setSubmitError(null);
+  };
 
   const handleUrlChange = (text: string) => {
     setUrl(text);
@@ -111,12 +127,24 @@ function SetSource({ route, navigation }: SetSourceScreenProps) {
     const handleError: Parameters<typeof socket.on<"error">>[1] = (response) => {
       cleanup();
       setSubmitting(false);
+      setPendingLocal(null);
       setSubmitError(response.error ?? response.data?.message ?? "Failed to set video source");
     };
 
     socket.on("set-video-source", handleSuccess);
     socket.on("error", handleError);
-    socket.emit("set-video-source", { roomId, remoteURL: url.trim() });
+    if (activeTab === "file" && pickedFile) {
+      // Held as pending until the server's echo accepts it (see playbackStore).
+      setPendingLocal(pickedFile);
+      socket.emit("set-video-source", {
+        roomId,
+        sourceType: "local",
+        label: pickedFile.label,
+        sizeBytes: pickedFile.sizeBytes,
+      });
+    } else {
+      socket.emit("set-video-source", { roomId, remoteURL: url.trim() });
+    }
   };
 
   return (
@@ -128,10 +156,10 @@ function SetSource({ route, navigation }: SetSourceScreenProps) {
         <SegmentedControl
           options={[
             { id: "url", label: "Paste URL" },
-            { id: "file", label: "From device", disabled: true },
+            { id: "file", label: "From device" },
           ]}
           value={activeTab}
-          onChange={setActiveTab}
+          onChange={handleTabChange}
         />
 
         {activeTab === "url" ? (
@@ -158,8 +186,22 @@ function SetSource({ route, navigation }: SetSourceScreenProps) {
             )}
           </>
         ) : (
-          <View style={styles.comingSoon}>
-            <Text style={styles.comingSoonText}>Coming soon</Text>
+          <View style={styles.fieldWrap}>
+            {pickedFile && (
+              <View style={styles.fileCard}>
+                <Icon name="folder" size={18} color={colors.text2} />
+                <View style={styles.fileInfo}>
+                  <Text style={styles.fileName} numberOfLines={1}>
+                    {pickedFile.label}
+                  </Text>
+                  <Text style={styles.fileSize}>{formatFileSize(pickedFile.sizeBytes)}</Text>
+                </View>
+              </View>
+            )}
+            <Button variant="soft" fullWidth onPress={handlePickFile} disabled={submitting}>
+              {pickedFile ? "Choose a different file" : "Choose a video file"}
+            </Button>
+            {submitError && <Text style={styles.fileError}>{submitError}</Text>}
           </View>
         )}
 
@@ -228,20 +270,36 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.online,
   },
-  comingSoon: {
-    marginTop: 18,
-    paddingVertical: 32,
+  fileCard: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 12,
+    marginBottom: 10,
+    padding: 14,
     borderRadius: 14,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.borderSoft,
   },
-  comingSoonText: {
+  fileInfo: {
+    flex: 1,
+  },
+  fileName: {
     fontFamily: fonts.body,
-    fontSize: 13,
+    fontSize: 14,
+    color: colors.text,
+  },
+  fileSize: {
+    fontFamily: fonts.mono,
+    fontSize: 12,
     color: colors.text3,
+    marginTop: 2,
+  },
+  fileError: {
+    fontFamily: fonts.body,
+    fontSize: 12,
+    color: colors.error,
+    marginTop: 6,
   },
   viewersSection: {
     marginTop: 22,
