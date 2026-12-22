@@ -55,6 +55,22 @@ export function useRoomSocket(roomId: string | null): void {
       clearPlayback();
     };
 
+    // The room is gone for this client: show why instead of a stale room.
+    const loseRoom = () => {
+      setEndedReason("connection-lost");
+      clearRoom();
+      clearPlayback();
+    };
+
+    // A reconnect gets a new socket id that is in no room, so a room held from
+    // before the drop is lost. Every mounted instance of this hook runs this;
+    // the first one clears the room, which makes the rest no-ops.
+    const handleConnect = () => {
+      const { roomId: activeRoomId, viewers } = useRoomStore.getState();
+      if (!activeRoomId || viewers.some((viewer) => viewer.socketId === socket.id)) return;
+      loseRoom();
+    };
+
     const handleViewerJoined: Parameters<typeof socket.on<"viewer-joined">>[1] = (response) => {
       if (!response.data) return;
       addViewer({
@@ -147,9 +163,16 @@ export function useRoomSocket(roomId: string | null): void {
     const handleError: Parameters<typeof socket.on<"error">>[1] = (response) => {
       // The server rejected something; a host pick it never accepted must not stay "playing".
       setPendingLocal(null);
+      // Not worth a toast: with no room there is nothing to report (e.g. leaving
+      // one that is already gone), and with one the ended screen says it.
+      if (response.code === "ROOM_NOT_FOUND") {
+        if (useRoomStore.getState().roomId) loseRoom();
+        return;
+      }
       setError(response.error ?? response.data?.message ?? "Something went wrong");
     };
 
+    socket.on("connect", handleConnect);
     socket.on("room-created", handleRoomCreated);
     socket.on("room-join-success", handleRoomJoinSuccess);
     socket.on("room-join-failed", handleRoomJoinFailed);
@@ -169,6 +192,7 @@ export function useRoomSocket(roomId: string | null): void {
     socket.on("error", handleError);
 
     return () => {
+      socket.off("connect", handleConnect);
       socket.off("room-created", handleRoomCreated);
       socket.off("room-join-success", handleRoomJoinSuccess);
       socket.off("room-join-failed", handleRoomJoinFailed);

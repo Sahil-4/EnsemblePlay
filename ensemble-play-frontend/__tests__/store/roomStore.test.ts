@@ -46,6 +46,12 @@ describe("roomStore — initial state", () => {
 });
 
 describe("roomStore — setRoom", () => {
+  it("clears why an earlier room ended", () => {
+    useRoomStore.getState().setEndedReason("connection-lost");
+    useRoomStore.getState().setRoom(mockRoom(), "Alice", true);
+    expect(useRoomStore.getState().endedReason).toBeNull();
+  });
+
   it("populates all fields from RoomData", () => {
     const room = mockRoom();
     useRoomStore.getState().setRoom(room, "Alice", true);

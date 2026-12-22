@@ -43,11 +43,33 @@ import { useRoomStore } from "@store/roomStore.ts";
 import { usePlaybackStore } from "@store/playbackStore.ts";
 import { isPlayableUrl } from "../lib/isPlayableUrl.ts";
 import { pickLocalVideo, type PickedVideo } from "../lib/pickLocalVideo.ts";
+import { pickHostVideo } from "../lib/pickHostVideo.ts";
 import { getPersistedDisplayName } from "../lib/profileStorage.ts";
 
 const MAX_MESSAGE_LEN = 500;
 
 type RoomScreenProps = NativeStackScreenProps<RootStackParamList, "Room">;
+
+const ENDED_OVERLAYS = {
+  destroyed: {
+    tone: "brand",
+    icon: "door",
+    title: "Room ended",
+    body: "The host ended this watch party.",
+  },
+  kicked: {
+    tone: "danger",
+    icon: "userX",
+    title: "You were removed",
+    body: "The host removed you from this room.",
+  },
+  "connection-lost": {
+    tone: "danger",
+    icon: "wifiOff",
+    title: "Connection lost",
+    body: "You were disconnected from the room.",
+  },
+} as const;
 
 function formatTime(seconds: number): string {
   const total = Math.max(0, Math.floor(seconds));
@@ -691,8 +713,10 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
     // re-emitting would silently create/join a duplicate. Only emit when the
     // store doesn't already reflect this room (e.g. the deep-link/direct-nav
     // path, which never went through create/join first).
-    const alreadyHaveThisRoom = useRoomStore.getState().roomId === roomId;
-    if (!alreadyHaveThisRoom) {
+    // A room that already ended (e.g. connection lost before this screen
+    // mounted) is not rejoined; the ended overlay below explains why.
+    const { roomId: storedRoomId, endedReason: storedEndedReason } = useRoomStore.getState();
+    if (storedRoomId !== roomId && !storedEndedReason) {
       if (actionType === "create") {
         socket.emit("create-room", { displayName: resolvedDisplayName });
       } else {
@@ -791,28 +815,14 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
   // Host: the URI stays on this device. Only label + size go to the server,
   // and the pick is held as pending until the server's echo accepts it.
   const handleHostPickFile = async () => {
-    let file: PickedVideo | null;
-    try {
-      file = await pickLocalVideo();
-    } catch {
-      Toast.show({ type: "default", text1: "Couldn't open the file picker" });
-      return;
-    }
-    if (!file) return;
-    if (!file.name || !file.size || file.size <= 0) {
-      Toast.show({
-        type: "default",
-        text1: "Can't share this file",
-        text2: "Its name or size couldn't be read.",
-      });
-      return;
-    }
-    setPendingLocal({ uri: file.uri, label: file.name, sizeBytes: file.size });
+    const pick = await pickHostVideo();
+    if (!pick) return;
+    setPendingLocal(pick);
     socket?.emit("set-video-source", {
       roomId,
       sourceType: "local",
-      label: file.name,
-      sizeBytes: file.size,
+      label: pick.label,
+      sizeBytes: pick.sizeBytes,
     });
   };
 
@@ -881,18 +891,25 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
 
   const handleConfirmExit = () => {
     setExitConfirmVisible(false);
+    // While disconnected socket.io would buffer the emit and send it after
+    // reconnecting, from a socket that is in no room. The server already drops
+    // a disconnected viewer itself, so just leave.
+    if (!socket?.connected) {
+      exitToHome();
+      return;
+    }
     if (isHost) {
       // No navigation here — the `endedReason` effect (early return below)
       // handles it once the `room-destroyed` broadcast comes back, which
       // includes the sender (`io.to()` in the controller), same as every
       // other viewer. Keeps exit navigation on one single code path instead
       // of special-casing the destroyer.
-      socket?.emit("destroy-room", { roomId });
+      socket.emit("destroy-room", { roomId });
     } else {
       // Unlike destroy, `leave-room`'s plain-viewer path broadcasts via
       // `socket.to()`, which excludes the sender — nothing comes back to
       // wait for, so exit optimistically right after the emit.
-      socket?.emit("leave-room", { roomId });
+      socket.emit("leave-room", { roomId });
       exitToHome();
     }
   };
@@ -1021,19 +1038,13 @@ const Room = ({ route, navigation }: RoomScreenProps) => {
   const othersCount = Math.max(0, uniqueViewers.length - 1);
 
   // There's no real room data left to show underneath once the room is
-  // destroyed or the local viewer is kicked — an early return instead of an
-  // overlay on top of (now-stale) screen content.
+  // destroyed, lost, or the local viewer is kicked — an early return instead of
+  // an overlay on top of (now-stale) screen content.
   if (endedReason) {
-    const destroyed = endedReason === "destroyed";
     return (
       <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
         <BlockingOverlay
-          tone={destroyed ? "brand" : "danger"}
-          icon={destroyed ? "door" : "userX"}
-          title={destroyed ? "Room ended" : "You were removed"}
-          body={
-            destroyed ? "The host ended this watch party." : "The host removed you from this room."
-          }
+          {...ENDED_OVERLAYS[endedReason]}
           cta="Back to home"
           onCtaPress={() => {
             clearEndedReason();

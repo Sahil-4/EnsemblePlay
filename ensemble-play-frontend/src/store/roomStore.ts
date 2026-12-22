@@ -2,7 +2,7 @@ import { create } from "zustand";
 
 import type { MessageData, RoomData, ViewerData } from "../types/socket.types.ts";
 
-type RoomEndedReason = "destroyed" | "kicked" | null;
+type RoomEndedReason = "destroyed" | "kicked" | "connection-lost" | null;
 
 type RoomStore = {
   roomId: string | null;
@@ -59,6 +59,8 @@ export const useRoomStore = create<RoomStore>((set) => ({
       error: null,
       expiresAt: room.expiresAt,
       hasPassword: room.hasPassword,
+      // Entering a room supersedes why an earlier one ended.
+      endedReason: null,
     }),
 
   // Seeds `displayName` ahead of a `create-room`/`join-room` emit, since the

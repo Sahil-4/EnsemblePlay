@@ -80,6 +80,7 @@ const makePlayback = (): PlaybackData => ({
 });
 
 const ALL_EVENTS = [
+  "connect",
   "room-created",
   "room-join-success",
   "room-join-failed",
@@ -125,26 +126,26 @@ describe("useRoomSocket — socket is null", () => {
 // ─── event handler registration ──────────────────────────────────────────────
 
 describe("useRoomSocket — event handler registration", () => {
-  it("registers all 17 event handlers on mount", async () => {
+  it("registers all 18 event handlers on mount", async () => {
     const { socket } = makeMockSocket();
     mockUseSocket.mockReturnValue(socket);
 
     await renderHook(() => useRoomSocket("room-abc"));
 
-    expect(socket.on).toHaveBeenCalledTimes(17);
+    expect(socket.on).toHaveBeenCalledTimes(18);
     for (const event of ALL_EVENTS) {
       expect(socket.on).toHaveBeenCalledWith(event, expect.any(Function));
     }
   });
 
-  it("deregisters all 17 event handlers on unmount", async () => {
+  it("deregisters all 18 event handlers on unmount", async () => {
     const { socket } = makeMockSocket();
     mockUseSocket.mockReturnValue(socket);
 
     const { unmount } = await renderHook(() => useRoomSocket("room-abc"));
     await unmount();
 
-    expect(socket.off).toHaveBeenCalledTimes(17);
+    expect(socket.off).toHaveBeenCalledTimes(18);
     for (const event of ALL_EVENTS) {
       expect(socket.off).toHaveBeenCalledWith(event, expect.any(Function));
     }
@@ -178,7 +179,7 @@ describe("useRoomSocket — event handler registration", () => {
     mockUseSocket.mockReturnValue(socket);
     await rerender({});
 
-    expect(socket.on).toHaveBeenCalledTimes(17);
+    expect(socket.on).toHaveBeenCalledTimes(18);
   });
 });
 
@@ -880,5 +881,95 @@ describe("useRoomSocket — local sources", () => {
     expect(state.label).toBe("movie.mp4");
     expect(state.sizeBytes).toBe(4096);
     expect(state.localUri).toBeNull();
+  });
+});
+
+// ─── connection lost ─────────────────────────────────────────────────────────
+
+describe("useRoomSocket — reconnect", () => {
+  const enterRoom = () =>
+    act(async () => {
+      const room = { ...makeRoom(), viewers: [makeViewer({ socketId: "old-id" })] };
+      useRoomStore.getState().setRoom(room, "Me", false);
+    });
+
+  beforeEach(() => {
+    useRoomStore.getState().clearEndedReason();
+    useRoomStore.getState().clearError();
+  });
+
+  const mount = async (socketId: string) => {
+    const { socket, handlers } = makeMockSocket(socketId);
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket("room-abc"));
+    return handlers;
+  };
+
+  it("ends the room when the socket comes back with a new id", async () => {
+    const handlers = await mount("new-id");
+    await enterRoom();
+    await act(async () => usePlaybackStore.getState().setPlayback(makePlayback()));
+
+    await act(async () => handlers.connect(undefined));
+
+    expect(useRoomStore.getState().endedReason).toBe("connection-lost");
+    expect(useRoomStore.getState().roomId).toBeNull();
+    expect(usePlaybackStore.getState().remoteURL).toBeNull();
+  });
+
+  it("keeps the room when the socket is still a member of it", async () => {
+    const handlers = await mount("old-id");
+    await enterRoom();
+
+    await act(async () => handlers.connect(undefined));
+
+    expect(useRoomStore.getState().roomId).toBe("room-abc");
+    expect(useRoomStore.getState().endedReason).toBeNull();
+  });
+
+  it("does nothing on connect when there is no room", async () => {
+    const handlers = await mount("new-id");
+
+    await act(async () => handlers.connect(undefined));
+
+    expect(useRoomStore.getState().endedReason).toBeNull();
+  });
+
+  it("ends the room only once with two mounted instances", async () => {
+    const original = useRoomStore.getState().setEndedReason;
+    const setEndedReason = jest.fn(original);
+    useRoomStore.setState({ setEndedReason });
+    const home = await mount("new-id");
+    const room = await mount("new-id");
+    await enterRoom();
+
+    await act(async () => {
+      home.connect(undefined);
+      room.connect(undefined);
+    });
+
+    expect(setEndedReason).toHaveBeenCalledTimes(1);
+    await act(async () => useRoomStore.setState({ setEndedReason: original }));
+  });
+
+  const notFound = { success: false, error: "room not found", code: "ROOM_NOT_FOUND" };
+
+  it("ends the room instead of reporting ROOM_NOT_FOUND", async () => {
+    const handlers = await mount("old-id");
+    await enterRoom();
+
+    await act(async () => handlers.error(notFound));
+
+    expect(useRoomStore.getState().endedReason).toBe("connection-lost");
+    expect(useRoomStore.getState().error).toBeNull();
+  });
+
+  it("ignores ROOM_NOT_FOUND once the room has been left", async () => {
+    const handlers = await mount("old-id");
+
+    await act(async () => handlers.error(notFound));
+
+    expect(useRoomStore.getState().endedReason).toBeNull();
+    expect(useRoomStore.getState().error).toBeNull();
   });
 });
