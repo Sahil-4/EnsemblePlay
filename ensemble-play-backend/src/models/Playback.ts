@@ -26,18 +26,30 @@ class Playback {
     return this;
   }
 
-  /** Replaces the whole source so no field from the previous source type lingers. */
+  /**
+   * Replaces the whole source so no field from the previous source type lingers.
+   * A different source restarts at 0; re-setting the same one keeps the position.
+   * `isPlaying` is never touched here.
+   */
   setSource(source: VideoSource) {
-    if (source.sourceType === "local") {
-      this.sourceType = "local";
-      this.remoteURL = null;
-      this.label = source.label;
-      this.sizeBytes = source.sizeBytes;
-    } else {
-      this.sourceType = "remote";
-      this.remoteURL = source.remoteURL;
-      this.label = null;
-      this.sizeBytes = null;
+    const next =
+      source.sourceType === "local"
+        ? { remoteURL: null, label: source.label, sizeBytes: source.sizeBytes }
+        : { remoteURL: source.remoteURL, label: null, sizeBytes: null };
+    const changed =
+      source.sourceType !== this.sourceType ||
+      next.remoteURL !== this.remoteURL ||
+      next.label !== this.label ||
+      next.sizeBytes !== this.sizeBytes;
+
+    this.sourceType = source.sourceType;
+    this.remoteURL = next.remoteURL;
+    this.label = next.label;
+    this.sizeBytes = next.sizeBytes;
+
+    if (changed) {
+      this.currentTime = 0;
+      this.lastSynced = null;
     }
     return this;
   }

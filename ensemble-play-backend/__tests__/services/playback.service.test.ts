@@ -62,6 +62,17 @@ describe("PlaybackService", () => {
       expect(pb.remoteURL).toBe(remote.remoteURL);
     });
 
+    it("restarts at 0 on a new source but not when the same one is set again", () => {
+      service.setVideoSource(room.getRoomId(), remote);
+      service.seek(room.getRoomId(), 30);
+      service.setVideoSource(room.getRoomId(), remote);
+      expect(room.getPlaybackInfo().currentTime).toBe(30);
+
+      service.setVideoSource(room.getRoomId(), local);
+      expect(room.getPlaybackInfo().currentTime).toBe(0);
+      expect(room.getPlaybackInfo().lastSynced).toBeNull();
+    });
+
     it("throws ROOM_NOT_FOUND for an unknown room", () => {
       expect(() => service.setVideoSource("bad-room", remote)).toThrow(ServiceError);
     });

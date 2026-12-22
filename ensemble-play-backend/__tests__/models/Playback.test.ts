@@ -55,6 +55,36 @@ describe("Playback", () => {
     it("returns this for chaining", () => {
       expect(playback.setSource({ sourceType: "local", label: "a", sizeBytes: 1 })).toBe(playback);
     });
+
+    const local = { sourceType: "local", label: "a.mp4", sizeBytes: 5 } as const;
+    const remote = { sourceType: "remote", remoteURL: "https://example.com/v.mp4" } as const;
+
+    it.each([
+      ["sourceType", local, remote],
+      ["remoteURL", remote, { ...remote, remoteURL: "https://example.com/w.mp4" }],
+      ["label", local, { ...local, label: "b.mp4" }],
+      ["sizeBytes", local, { ...local, sizeBytes: 6 }],
+    ])("resets the position when %s changes, keeping isPlaying", (_field, first, next) => {
+      playback.setSource(first).setIsPlaying(true).setCurrentTime(42).setLastSynced(1000);
+
+      playback.setSource(next);
+
+      expect(playback.currentTime).toBe(0);
+      expect(playback.lastSynced).toBeNull();
+      expect(playback.isPlaying).toBe(true);
+    });
+
+    it.each([
+      ["local", local],
+      ["remote", remote],
+    ])("keeps the position when the identical %s source is set again", (_type, source) => {
+      playback.setSource(source).setCurrentTime(42).setLastSynced(1000);
+
+      playback.setSource({ ...source });
+
+      expect(playback.currentTime).toBe(42);
+      expect(playback.lastSynced).toBe(1000);
+    });
   });
 
   describe("setIsPlaying", () => {
