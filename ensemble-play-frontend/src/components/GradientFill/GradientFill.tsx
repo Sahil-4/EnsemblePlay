@@ -8,10 +8,8 @@ type GradientFillProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-// Paints a 2-stop diagonal gradient behind a view's content. react-native-svg's
-// <LinearGradient> only fills SVG shapes, not arbitrary View backgrounds, so this
-// renders an absolutely-positioned Svg+Rect sized to the parent as a stand-in —
-// the standard zero-extra-dependency way to get a gradient "background" in RN.
+// react-native-svg gradients only fill SVG shapes, so this draws an absolutely
+// positioned Svg behind the parent's content to act as a gradient background.
 function GradientFill({ colors, borderRadius = 0, style }: GradientFillProps) {
   const id = useId();
   return (

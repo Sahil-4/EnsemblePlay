@@ -17,10 +17,7 @@ import ConnStatus from "@components/ConnStatus/ConnStatus.tsx";
 import BlockingOverlay from "@components/BlockingOverlay/BlockingOverlay.tsx";
 import ConfirmSheet from "@components/ConfirmSheet/ConfirmSheet.tsx";
 
-// TEMPORARY Phase 1 verification harness (ui-redesign-plan-27-08.md §10/§9.3).
-// Renders every primitive from the brief together for on-device screenshot
-// comparison against components.jsx. Not shipped UI — swapped in from App.tsx
-// behind a __DEV__ flag, and trivially removable once Phase 2 lands real screens.
+// Dev-only screen showing every primitive; enabled from App.tsx.
 function PrimitiveGallery() {
   const [segment, setSegment] = useState("url");
   const [fieldValue, setFieldValue] = useState("Alex");

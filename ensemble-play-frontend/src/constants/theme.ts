@@ -63,8 +63,7 @@ const colors = {
   reactionLaugh: "#FFD93D",
 };
 
-// Returns `hex` as an rgba() string at the given alpha — for opacity variants of
-// existing tokens (e.g. a soft ring around `colors.primary`), not for inventing new colors.
+/** Returns `hex` as an rgba() string at the given alpha. */
 function withAlpha(hex: string, alpha: number): string {
   const normalized = hex.replace("#", "");
   const r = parseInt(normalized.substring(0, 2), 16);

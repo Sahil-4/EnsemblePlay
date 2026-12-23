@@ -30,9 +30,7 @@ const PALETTE: Record<ChipTone, { bg: string; fg: string; border: string }> = {
   },
 };
 
-// Ported from components.jsx's Chip — a pill badge with default/live/online/brand tones.
-// `onPress` (Phase 5, JoinRoom's recent-code chips) is additive: omitted, Chip renders as a
-// plain non-interactive View exactly as before; passed, it renders as a Pressable instead.
+// A Pressable when `onPress` is given, otherwise a plain View.
 function Chip({ children, tone = "default", icon, onPress }: ChipProps) {
   const palette = PALETTE[tone];
   const content = (

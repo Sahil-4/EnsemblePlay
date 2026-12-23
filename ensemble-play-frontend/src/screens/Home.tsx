@@ -44,25 +44,6 @@ function formatRelativeTime(timestamp: number): string {
   return `${Math.floor(diffHr / 24)}d ago`;
 }
 
-// Ported from screens-1.jsx's ScreenHome — greeting, create-room hero card,
-// join card, recent rooms. Wires the hero card's "Create a room" button into
-// the real create-room socket flow (ui-redesign-plan-27-08.md §2.3's password
-// toggle included); the join card only routes to JoinRoom, whose own room-code
-// entry/join flow is Phase 5's job.
-//
-// Dropped from the source (flagged, not silent):
-// - The 3-avatar "Sam/Jules/Riya" stack on the hero card and both recent-room
-//   entries' title/"with Sam, Jules + 2" text — fabricated social proof and
-//   participant data with no backing model anywhere in this app.
-// - The dotted-texture overlay on the hero card and the recent row's trailing
-//   arrow icon — the arrow implies a tap interaction recent rows don't have
-//   this phase (see below); the texture is a decorative micro-pattern with no
-//   straightforward react-native-svg equivalent, same call as Splash's.
-// - "Friday night" / "Hey Alex 👋" were sample mockup values. The greeting
-//   name is the real persisted display name; the period label is computed
-//   live from the device clock (Good morning/afternoon/evening/night) rather
-//   than dropped, since that part of the label can be made genuinely real.
-// - "See all" above recent rooms — there's no "all rooms" screen to route to.
 function Home({ navigation }: HomeScreenProps) {
   useRoomSocket(null);
   const socket = useSocket();
@@ -96,9 +77,8 @@ function Home({ navigation }: HomeScreenProps) {
     })();
   }, []);
 
-  // `room-created` only lands in roomStore (via useRoomSocket), not as a
-  // return value from `socket.emit` — this effect is what actually completes
-  // the create-room flow once that store write happens.
+  // `room-created` only reaches roomStore (via useRoomSocket), so the create flow
+  // completes here once that write lands.
   useEffect(() => {
     if (!awaitingCreateRef.current || !roomId) return;
     awaitingCreateRef.current = false;

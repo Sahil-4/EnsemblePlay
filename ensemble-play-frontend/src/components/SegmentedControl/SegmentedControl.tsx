@@ -15,12 +15,6 @@ type SegmentedControlProps = {
   onChange: (id: string) => void;
 };
 
-// Two-option pill toggle, ported from the inline "tab switcher" in
-// screens-2.jsx's ScreenSetSource (Paste URL / From device) — the only literal
-// segmented-control visual in the design source. Flagged separately: Home's
-// Create/Join area in screens-1.jsx is two always-visible cards, not a toggle,
-// and Room's Info/Chat tabs (TabsBar in screens-2.jsx) use a distinct
-// underline style rather than this pill, so neither is a literal 1:1 reuse.
 function SegmentedControl({ options, value, onChange }: SegmentedControlProps) {
   return (
     <View style={styles.track}>

@@ -22,22 +22,7 @@ import { isPlayableUrl } from "../lib/isPlayableUrl.ts";
 
 type SetSourceScreenProps = NativeStackScreenProps<RootStackParamList, "SetSource">;
 
-// Ported from screens-2.jsx's ScreenSetSource — host-only "pick a video"
-// screen shown right after room creation. The source is either a pasted URL or a
-// video on this device, of which only the name and size are sent to the server.
-//
-// Dropped/simplified from the source (flagged, not silent):
-// - The source's literal "Room X18C53 · 3 friends waiting" subtitle and the
-//   4-person "Alex/Sam/Riya/J" avatar stack are fixed sample text for an
-//   already-populated room. Built from real `roomStore` state instead —
-//   immediately after creation this will almost always read "just you so
-//   far" / "Just you for now", which is correct, not a regression.
-// - "Looks playable · MP4 · 44m 08s" is fabricated — nothing here can
-//   determine file format or duration. The positive state only claims
-//   "Valid link" (syntactic URL check), per the brief's explicit instruction.
-// - The URL field's inline leading icon isn't built — `Field` has no
-//   leading-icon slot, and adding one for this single use isn't worth
-//   extending the primitive for; reusing `Field` as-is per the brief.
+// Host-only. For a device video, only its name and size are sent to the server.
 function SetSource({ route, navigation }: SetSourceScreenProps) {
   const { roomId } = route.params;
   const socket = useSocket();
@@ -60,15 +45,8 @@ function SetSource({ route, navigation }: SetSourceScreenProps) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  // Defensive hardening, not a fix for an observed bug here: Phase 8b found
-  // (and root-caused) `roomStore.viewers`/`messages` ending up with duplicate
-  // entries when more than one `useRoomSocket` instance is simultaneously
-  // mounted (screens don't unmount just because you've navigated past them).
-  // Not currently reachable from this screen in the live nav graph — while
-  // on SetSource, only Home's listener is mounted, and a second listener
-  // only exists once you're on Room, by which point you're past this screen
-  // — but applying the same one-`useMemo` fix removes the risk permanently
-  // rather than leaving it to resurface if the navigation structure changes.
+  // Screens stay mounted under later ones, and each `useRoomSocket` instance adds
+  // the same viewer, so the store can hold duplicates.
   const uniqueViewers = useMemo(() => {
     const seen = new Set<string>();
     const result: typeof viewers = [];
@@ -112,12 +90,8 @@ function SetSource({ route, navigation }: SetSourceScreenProps) {
     if (submitError) setSubmitError(null);
   };
 
-  // Same one-shot-listener pattern Phase 5's JoinRoom used for its join-room
-  // fix: attach listeners for this specific submit, remove both on whichever
-  // fires first. Backend validation/service failures go out on the generic
-  // "error" event, not the ack (confirmed in playback.controller.ts —
-  // `emitValidationError` returns before the ack is ever called), so the ack
-  // alone isn't a reliable success/failure signal here.
+  // One-shot listeners for this submit. Failures arrive on the generic "error"
+  // event and never reach the ack, so the ack can't signal the result.
   const handleStartPlayback = () => {
     if (!canSubmit || !socket) return;
     setSubmitting(true);

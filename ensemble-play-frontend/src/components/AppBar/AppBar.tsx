@@ -12,8 +12,6 @@ type AppBarProps = {
   transparent?: boolean;
 };
 
-// Ported from components.jsx's AppBar — generic in-screen top bar with an
-// optional back button, title/subtitle, and a right-side slot.
 function AppBar({ title, subtitle, back, onBackPress, right, transparent }: AppBarProps) {
   return (
     <View style={[styles.row, transparent ? styles.rowTransparent : styles.border]}>

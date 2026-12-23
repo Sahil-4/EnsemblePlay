@@ -14,12 +14,7 @@ type BlockingOverlayProps = {
   onCtaPress?: () => void;
 };
 
-// Ported from rn-states.jsx's BlockingOverlay — full-screen modal for
-// room-ended/kicked states. The source's own BlockingOverlay also renders a
-// fake dimmed room (`RoomBackdrop`) behind the scrim, hardcoding sample viewer
-// names/counts — dropped here per the "no fabricated data" constraint. This
-// primitive is only the scrim + card; whatever real screen mounts it later is
-// responsible for having real content underneath.
+// Only the scrim and card; the screen that mounts it provides what's underneath.
 function BlockingOverlay({
   tone = "brand",
   icon,

@@ -11,23 +11,6 @@ import { getPersistedDisplayName } from "../lib/profileStorage.ts";
 
 type SplashScreenProps = NativeStackScreenProps<RootStackParamList, "Splash">;
 
-// Ported from screens-1.jsx's ScreenSplash — floating friends gathered
-// around a central "screen" silhouette, logo lockup, loading band.
-//
-// Simplifications from the source (flagged, not silent):
-// - The mesh background's 3 stacked CSS radial-gradients + a 3-stop dark
-//   vignette are approximated with react-native-svg RadialGradients over a
-//   flat `colors.background` base, not a literal 1:1 port of every stop.
-//   The vignette's own near-black stops and one deep-violet blob color from
-//   the source have no theme.ts equivalent; reused colors.primary and
-//   colors.background rather than inventing new hex values for a
-//   decorative backdrop.
-// - The dotted-grid texture and SVG film-grain filter are dropped — both
-//   are subtle micro-textures with no straightforward react-native-svg
-//   equivalent worth the implementation risk for a decorative background.
-// - CSS inset box-shadows (the central screen silhouette's inner glow, the
-//   logo tile's inner highlights) have no RN equivalent; approximated with
-//   flat fills/borders instead of true insets.
 const FRIENDS: { x: number; y: number; size: number; idx: number; glow: boolean }[] = [
   { x: 8, y: 10, size: 38, idx: 0, glow: false },
   { x: 78, y: 6, size: 30, idx: 2, glow: true },

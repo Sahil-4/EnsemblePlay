@@ -28,9 +28,7 @@ type JoinRoomScreenProps = NativeStackScreenProps<RootStackParamList, "JoinRoom"
 
 const CODE_LENGTH = 8;
 
-// Accepts either a bare 8-character code or a full `ensembleplay://room/<code>`
-// deep link (the only reason the source calls this "paste a link", not just
-// "paste a code") and returns a clean, length-correct code, or null.
+// Accepts a bare 8-character code or an `ensembleplay://room/<code>` link; null otherwise.
 function extractRoomCode(raw: string): string | null {
   const trimmed = raw.trim();
   const deepLinkMatch = trimmed.match(/ensembleplay:\/\/room\/([A-Za-z0-9]+)/i);
@@ -44,16 +42,8 @@ type CodeInputProps = {
   onChangeText: (text: string) => void;
 };
 
-// Screen-local "OTP style" segmented input — a real `TextInput` rendered
-// invisibly (opacity 0) over a row of boxes that just display `value`. Nothing
-// else in the app needs a 1-character-box input yet, so this stays local
-// rather than becoming a new shared primitive (brief's own call to make).
-//
-// The active box's cursor is a static bar, not a blinking one: an
-// `Animated.loop` here never settles, which means `uiautomator`'s idle-wait
-// (used for every on-device bounds lookup in this project) never completes
-// while this screen is open — a real cost to this app's own verification
-// tooling, not just a nice-to-have dropped for convenience.
+// An invisible TextInput over a row of boxes that display `value`. The cursor is
+// static: a looping animation never lets `uiautomator dump` go idle.
 function CodeInput({ value, onChangeText }: CodeInputProps) {
   const inputRef = useRef<TextInput>(null);
 
@@ -101,28 +91,6 @@ function CodeInput({ value, onChangeText }: CodeInputProps) {
   );
 }
 
-// Ported from screens-2.jsx's ScreenJoinPopup — segmented code input, paste,
-// recent-code chips, over a dimmed Home. Wires the real join-room socket flow
-// (same `setLocalDisplayName`-then-emit pattern Phase 4's Home used for
-// create-room); `JoinRoom`'s `transparentModal` presentation (Phase 2) is what
-// lets Home show dimmed behind this screen — nothing to change there.
-//
-// Corrected from the source (not this phase's call to revisit, per the
-// brief): 8 code boxes and an 8-character subtitle, not 6 — this backend's
-// room codes are 8 characters (already corrected once for Home's recent-rooms
-// display in Phase 4).
-//
-// Dropped/simplified from the source (flagged, not silent):
-// - The blurred-Home backdrop (CSS `filter: blur()`) — no RN blur without a
-//   new dependency, which the brief explicitly ruled out. Used a flat dim
-//   scrim instead, reusing `colors.background` via `withAlpha` rather than
-//   inventing a new near-black hex (same call Splash made for its backdrop).
-// - The source's two sample recent-code chips ("X18C53"/"KL92ZA") — real
-//   persisted codes from `recentRoomsStorage.ts` (Phase 4) only; the whole
-//   "Recent:" row is hidden rather than shown empty when there's nothing yet.
-// - The header icon square's `EP.gradSoft` background has no theme.ts token —
-//   reused the same tinted-primary formula Chip's `brand` tone already uses
-//   (`withAlpha(colors.primary, 0.15)`) instead of inventing a new value.
 function JoinRoom({ navigation }: JoinRoomScreenProps) {
   useRoomSocket(null);
   const socket = useSocket();
@@ -161,14 +129,9 @@ function JoinRoom({ navigation }: JoinRoomScreenProps) {
     setCode(extracted);
   };
 
-  // Listens directly for this one join attempt's own response rather than
-  // reacting to `roomStore.roomId` changing (what useRoomSocket writes it to).
-  // A store-diff effect misses the case where the code you're joining is the
-  // room already reflected in the store — e.g. re-joining the room you just
-  // created, or tapping a Recent chip for the room you're still in — because
-  // the "new" roomId is identical to the old one, so nothing looks like a
-  // change and the effect never fires. Found exactly this on-device: joining
-  // a just-created room hung on "Joining…" forever with no error either.
+  // Listens for this attempt's own reply instead of watching `roomStore.roomId`:
+  // rejoining the room already in the store changes nothing there, so an effect
+  // would never fire and the button would hang on "Joining…".
   const handleJoin = () => {
     if (!canJoin || !socket || !displayName) return;
     setJoining(true);
@@ -223,8 +186,7 @@ function JoinRoom({ navigation }: JoinRoomScreenProps) {
         pointerEvents="box-none"
       >
         <SafeAreaView edges={["bottom"]} style={styles.sheetSafeArea} pointerEvents="box-none">
-          {/* Swallows taps so content inside the sheet doesn't bubble up to the
-              backdrop Pressable above and dismiss the sheet. */}
+          {/* Swallows taps so they don't reach the backdrop and dismiss the sheet. */}
           <Pressable onPress={() => {}} style={styles.sheet} accessibilityRole="none">
             <View style={styles.grabber} />
 

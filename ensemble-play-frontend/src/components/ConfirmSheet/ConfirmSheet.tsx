@@ -14,8 +14,6 @@ type ConfirmSheetProps = {
   onConfirm?: () => void;
 };
 
-// Ported from rn-states.jsx's StateConfirm bottom sheet (used there for the
-// leave-room dialog) — generalized for leave/end-room/kick-viewer confirms.
 function ConfirmSheet({
   icon,
   title,

@@ -7,11 +7,7 @@ import Icon from "../Icon/Icon.tsx";
 import Chip from "../Chip/Chip.tsx";
 import Button from "../Button/Button.tsx";
 
-// "empty" (screens-2.jsx's VideoBlock) was the only state through Phase 6.
-// Phase 8a adds the real player states from rn-room.jsx's VideoArea —
-// additive, same pattern as Button's `light` variant and Chip's `onPress`.
-// "pick" (local-file sources): the host chose a file this device doesn't have
-// a pick for yet, so there is nothing to play until the user picks their copy.
+// "pick": the host chose a local file and this device has no copy picked yet.
 type VideoBlockState = "empty" | "loading" | "playing" | "paused" | "error" | "pick";
 
 type VideoBlockProps = {
@@ -27,38 +23,15 @@ type VideoBlockProps = {
   watchingCount?: number;
   pickLabel?: string | null;
   onPickFile?: () => void;
-  // Background-playback brief: both gate react-native-video's bundled Android
-  // foreground-service support (confirmed via its native source —
-  // `showNotificationControls` is the literal switch that starts the
-  // service; `playInBackground` alone only stops the player being
-  // force-paused). `roomId`, when given, feeds the real room code into the
-  // notification's subtitle — no fabricated title/content.
+  // `showNotificationControls` is what starts the Android foreground service;
+  // `playInBackground` alone only stops the player being force-paused.
   playInBackground?: boolean;
   showNotificationControls?: boolean;
   roomId?: string;
 };
 
-// Ported from screens-2.jsx's VideoBlock ("empty") and rn-room.jsx's
-// VideoArea (the other four states) — the mockup actually has two visually
-// distinct components for this; unified into one here since Room.tsx (Phase
-// 8a) and SetSource.tsx (Phase 6) both just need "a video preview box", and
-// the brief asked to extend this one rather than add a second.
-//
-// Dropped/simplified from rn-room.jsx (flagged, not silent):
-// - The "SYNCING · SAM SEEKED" flash indicator — the play/pause/seek
-//   broadcast payloads don't name who triggered them, so there's no real
-//   data for the attribution; not built, not substituted with a generic
-//   unattributed flash either. Room.tsx's own doc comment repeats this.
-// - The "loading" state's spinning ring (`animation: ep-spin ... infinite`)
-//   is a static ring here, not rotating — a continuously-looping
-//   `Animated.loop` breaks `uiautomator dump`'s idle-wait used for every
-//   on-device check in this project (Phase 5's lessons-log entry on
-//   `JoinRoom`'s code-input cursor). Still reads as a loading glyph without
-//   the animation.
-// - The empty state keeps Phase 6's existing icon-circle treatment (not
-//   rn-room.jsx's rounded-square icon tile + separate "No video source set"
-//   title line) — the brief's own instruction only asked for the caption to
-//   become host-conditional, not a re-skin of the whole empty state.
+// The loading ring is static on purpose: a looping animation never lets
+// `uiautomator dump` go idle, which breaks on-device checks.
 function VideoBlock({
   state,
   isHost,

@@ -8,9 +8,8 @@ export type PickedVideo = {
 };
 
 /**
- * Opens the system document picker for a video. Uses `open` mode with
- * long-term access: plain `pick()` returns a Photo Picker URI whose grant dies
- * with the process, while this one survives an app restart (Stage 1 spike).
+ * Opens the system document picker for a video. Uses `open` mode with long-term
+ * access: a plain `pick()` grant dies with the process, this one survives a restart.
  * Resolves to null when the user dismisses the picker; other failures throw.
  */
 export async function pickLocalVideo(): Promise<PickedVideo | null> {

@@ -21,26 +21,7 @@ const RING_RADIUS = 68;
 const RING_CENTER = RING_SIZE / 2;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
-// Ported from screens-2.jsx's ScreenSyncStatus — reached only from JoinRoom
-// (joiners); hosts never see this screen (Home → SetSource → Room directly).
-//
-// Dropped/simplified from the mockup (flagged, not silent, per plan §8's
-// "Sync status" row):
-// - The ring's "72%"/"3 / 4 READY" and the per-user ping values ("12ms"
-//   etc.)/buffer-progress bars are entirely fabricated — this app has no real
-//   per-viewer network/buffer telemetry. The ring is a real
-//   readyCount/totalViewers fraction, and each row shows only a real
-//   ready/not-ready badge driven by `viewer.isReady`.
-// - The subtitle invents a video title ("X18C53 · The Grand Budapest Hotel")
-//   this app can't derive from a URL — reused the same real
-//   `Room ${roomId}` pattern SetSource already established.
-// - The waiting message assumed buffering state; built from real `isReady`
-//   names/counts instead.
-// - The mockup has no manual "ready" control (it assumes auto-detected
-//   buffering). Added a "Mark me ready" / "You're ready — tap to undo"
-//   toggle — an intentional, flagged deviation, since manual
-//   `viewer-ready`/`viewer-unready` is the only real readiness signal this
-//   app has.
+// Joiners only; hosts go from SetSource straight to Room.
 function SyncStatus({ route, navigation }: SyncStatusScreenProps) {
   const { roomId } = route.params;
   const socket = useSocket();

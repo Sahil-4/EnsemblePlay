@@ -22,8 +22,6 @@ function hashName(name: string): number {
   return Math.abs(sum);
 }
 
-// Ported from components.jsx's Avatar — initials over a 2-stop gradient circle,
-// with optional online dot and host crown badge.
 function Avatar({
   name = "?",
   size = 36,

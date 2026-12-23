@@ -1,8 +1,6 @@
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import { colors } from "@constants/theme.ts";
 
-// Ported 1:1 from components.jsx's hand-rolled `Icon` object — only the icons it
-// actually defines, same viewBoxes/paths/stroke settings.
 const ICON_NAMES = [
   "play",
   "pause",

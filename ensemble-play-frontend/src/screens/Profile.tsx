@@ -13,13 +13,6 @@ import { setPersistedProfile } from "../lib/profileStorage.ts";
 
 type ProfileScreenProps = NativeStackScreenProps<RootStackParamList, "Profile">;
 
-// Ported from screens-1.jsx's ScreenProfile — pick a display name + avatar
-// color, persisted locally, then on to Home.
-//
-// Dropped from the source (flagged, not silent): the pencil/photo-upload
-// button overlaid on the avatar preview. Avatars in this app are
-// initials + gradient only (see Avatar's actual props) — there's no photo
-// upload flow anywhere in scope, so a button implying one isn't built.
 function Profile({ navigation }: ProfileScreenProps) {
   const [name, setName] = useState("");
   const [colorIdx, setColorIdx] = useState(0);

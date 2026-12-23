@@ -11,9 +11,6 @@ type EnsembleToastExtraProps = {
 
 type ToastTone = "brand" | "default";
 
-// Ported from rn-states.jsx's Toast — no new toast component, just a `config`
-// for the already-mounted react-native-toast-message confirming it can render
-// this design's two tones (brand / default) via its own custom-type mechanism.
 function renderTone(tone: ToastTone) {
   return ({ text1, props }: ToastConfigParams<EnsembleToastExtraProps | undefined>) => (
     <View style={[styles.toast, tone === "brand" && styles.toastBrandBorder]}>

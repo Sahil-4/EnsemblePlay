@@ -7,11 +7,7 @@ type WordmarkProps = {
   color?: string;
 };
 
-// Ported from components.jsx's Wordmark. The source renders "ensemble" at
-// fontWeight 400/italic and "play" at fontWeight 800 — only the Regular (400)
-// static instance of fonts.display is bundled right now (see Phase 1 flags),
-// so both words render at plain Regular here rather than fabricating a
-// weight/style the bundled font file can't actually produce.
+// Both words use the Regular weight: it's the only one of `fonts.display` bundled.
 function Wordmark({ size = 22, color = colors.text }: WordmarkProps) {
   return (
     <View style={styles.row}>

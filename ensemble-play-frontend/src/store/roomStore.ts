@@ -14,9 +14,7 @@ type RoomStore = {
   error: string | null;
   expiresAt: number | null;
   hasPassword: boolean;
-  // Survives `clearRoom()`'s reset on purpose (set/cleared independently) so
-  // Room.tsx can show *why* the room ended after the rest of the room state
-  // is already wiped.
+  // Not reset by `clearRoom()`, so Room can still say why the room ended.
   endedReason: RoomEndedReason;
   setRoom: (room: RoomData, localDisplayName: string, isHost: boolean) => void;
   setLocalDisplayName: (name: string) => void;
@@ -63,9 +61,8 @@ export const useRoomStore = create<RoomStore>((set) => ({
       endedReason: null,
     }),
 
-  // Seeds `displayName` ahead of a `create-room`/`join-room` emit, since the
-  // `room-created`/`room-join-success` handlers in useRoomSocket read this field
-  // back out of the store rather than taking it as an event argument.
+  // Set before a `create-room`/`join-room` emit: useRoomSocket reads the name back
+  // from here when the server replies.
   setLocalDisplayName: (name: string) => set({ displayName: name }),
 
   addViewer: (viewer: ViewerData) => set((state) => ({ viewers: [...state.viewers, viewer] })),

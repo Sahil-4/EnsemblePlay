@@ -7,8 +7,7 @@ type LogomarkProps = {
   variant?: "gradient" | "mono";
 };
 
-// Ported 1:1 from components.jsx's Logomark — an "E" where the middle stroke is
-// a play triangle, knocked out in white over a gradient (or mono) rounded square.
+// An "E" whose middle stroke is a play triangle.
 function Logomark({ size = 28, variant = "gradient" }: LogomarkProps) {
   const id = useId();
   const fill = variant === "mono" ? colors.text : `url(#${id})`;

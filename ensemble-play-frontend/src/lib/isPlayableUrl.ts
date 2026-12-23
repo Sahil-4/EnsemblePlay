@@ -1,16 +1,7 @@
-// Syntactic-only check: a non-empty, well-formed http(s) URL. This is
-// deliberately not a "can this actually be played" check — nothing in this
-// app can determine format/codec/duration without fetching and probing the
-// file, which is out of scope. Shared by SetSource (create-time) and Room's
-// HostUrlBar (mid-room source changes) — both need the identical,
-// already-debugged logic, not a second copy.
-//
-// Explicit whitespace rejection: Hermes's `URL` (unlike Node's, which this
-// logic was first checked against) doesn't reject embedded spaces — on-device
-// review caught IME autocorrect inserting spaces after periods while typing
-// (e.g. "https://files. example. com/movie. mp4"), and `new URL()` let it
-// through silently on-device. Don't rely on the platform URL constructor's
-// strictness for this; check for whitespace directly first.
+/**
+ * Whether `value` is a well-formed http(s) URL; doesn't check that it can be played.
+ * Whitespace is rejected explicitly because Hermes's `URL` accepts it.
+ */
 function isPlayableUrl(value: string): boolean {
   const trimmed = value.trim();
   if (!trimmed || /\s/.test(trimmed)) return false;

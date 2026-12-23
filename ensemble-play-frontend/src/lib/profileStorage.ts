@@ -1,10 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-// Explicit, namespaced AsyncStorage keys for the locally-persisted profile
-// (display name + avatar color). Device-local only — not synced to
-// roomStore, which holds a different, server-sourced `displayName` for the
-// active room session. Phase 4's Home screen reads these back to feed the
-// create/join flow.
+// Device-local only; separate from the `displayName` in roomStore.
 const DISPLAY_NAME_KEY = "@ensembleplay/displayName";
 const AVATAR_COLOR_IDX_KEY = "@ensembleplay/avatarColorIdx";
 

@@ -12,10 +12,6 @@ type FieldProps = {
   mono?: boolean;
 } & Omit<TextInputProps, "value" | "onChangeText" | "placeholder" | "maxLength" | "style">;
 
-// Labeled text input with a character counter, an error state, and a mono
-// variant (GeistMono) for room-code-style values. No 1:1 mockup reference for
-// the error state exists in components.jsx/screens-*.jsx — built against
-// theme.ts's `colors.error` token to stay consistent with the rest of the system.
 function Field({
   label,
   value,

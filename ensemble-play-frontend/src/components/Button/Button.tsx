@@ -25,11 +25,7 @@ type ButtonProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-// Ported from components.jsx's Button — primary (gradient fill), ghost (outlined),
-// soft (tinted gradient), and danger variants. `light` (Phase 4, Home's hero
-// card) is additive — a white pill with dark label, for buttons that sit on
-// top of the brand gradient instead of on a flat surface; both colors reuse
-// existing tokens (colors.text as the fill, colors.surface as the label).
+// `light` is a white pill for buttons that sit on top of the brand gradient.
 function Button({
   children,
   variant = "primary",
