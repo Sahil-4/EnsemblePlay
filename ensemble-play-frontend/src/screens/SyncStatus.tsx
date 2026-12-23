@@ -11,6 +11,7 @@ import Avatar from "@components/Avatar/Avatar.tsx";
 import Button from "@components/Button/Button.tsx";
 import Icon from "@components/Icon/Icon.tsx";
 import { useSocket } from "@hooks/useSocket.ts";
+import { useRoomEndedExit } from "@hooks/useRoomEndedExit.ts";
 import { useRoomStore } from "@store/roomStore.ts";
 
 type SyncStatusScreenProps = NativeStackScreenProps<RootStackParamList, "SyncStatus">;
@@ -43,6 +44,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 function SyncStatus({ route, navigation }: SyncStatusScreenProps) {
   const { roomId } = route.params;
   const socket = useSocket();
+  useRoomEndedExit();
   const gradientId = useId();
   const glowId = useId();
 

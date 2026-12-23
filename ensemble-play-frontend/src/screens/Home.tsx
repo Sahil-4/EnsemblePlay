@@ -14,6 +14,7 @@ import ConnStatus from "@components/ConnStatus/ConnStatus.tsx";
 import GradientFill from "@components/GradientFill/GradientFill.tsx";
 import ConfirmSheet from "@components/ConfirmSheet/ConfirmSheet.tsx";
 import { useSocket } from "@hooks/useSocket.ts";
+import { useSocketConnected } from "@hooks/useSocketConnected.ts";
 import { useRoomSocket } from "@hooks/useRoomSocket.ts";
 import { useRoomStore } from "@store/roomStore.ts";
 import { getPersistedAvatarColorIdx, getPersistedDisplayName } from "../lib/profileStorage.ts";
@@ -65,6 +66,7 @@ function formatRelativeTime(timestamp: number): string {
 function Home({ navigation }: HomeScreenProps) {
   useRoomSocket(null);
   const socket = useSocket();
+  const connected = useSocketConnected();
   const setLocalDisplayName = useRoomStore((state) => state.setLocalDisplayName);
   const roomId = useRoomStore((state) => state.roomId);
   const roomError = useRoomStore((state) => state.error);
@@ -139,7 +141,7 @@ function Home({ navigation }: HomeScreenProps) {
     setRecentRooms([]);
   };
 
-  const connState = !socket ? "offline" : socket.connected ? "connected" : "connecting";
+  const connState = !socket ? "offline" : connected ? "connected" : "connecting";
 
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>

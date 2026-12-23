@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useShallow } from "zustand/react/shallow";
@@ -13,6 +13,8 @@ import Button from "@components/Button/Button.tsx";
 import Icon from "@components/Icon/Icon.tsx";
 import Avatar from "@components/Avatar/Avatar.tsx";
 import { useSocket } from "@hooks/useSocket.ts";
+import { useSocketConnected } from "@hooks/useSocketConnected.ts";
+import { useRoomEndedExit } from "@hooks/useRoomEndedExit.ts";
 import { useRoomStore } from "@store/roomStore.ts";
 import { usePlaybackStore, type PendingLocalPick } from "@store/playbackStore.ts";
 import { formatFileSize, pickHostVideo } from "../lib/pickHostVideo.ts";
@@ -39,6 +41,8 @@ type SetSourceScreenProps = NativeStackScreenProps<RootStackParamList, "SetSourc
 function SetSource({ route, navigation }: SetSourceScreenProps) {
   const { roomId } = route.params;
   const socket = useSocket();
+  const connected = useSocketConnected();
+  useRoomEndedExit();
 
   const { viewers, host, displayName, isHost } = useRoomStore(
     useShallow((state) => ({
@@ -83,7 +87,13 @@ function SetSource({ route, navigation }: SetSourceScreenProps) {
   const clientError = url.trim().length > 0 && !urlValid ? "Enter a valid http(s) link" : undefined;
   const fieldError = submitError ?? clientError;
 
-  const canSubmit = (activeTab === "file" ? pickedFile !== null : urlValid) && !submitting;
+  const canSubmit =
+    connected && (activeTab === "file" ? pickedFile !== null : urlValid) && !submitting;
+
+  // A submit cut off by a lost connection gets no reply, so its listeners would
+  // outlive this screen and answer for the next room.
+  const cancelSubmitRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => cancelSubmitRef.current?.(), []);
 
   const handleTabChange = (tab: string) => {
     setActiveTab(tab);
@@ -117,6 +127,7 @@ function SetSource({ route, navigation }: SetSourceScreenProps) {
       socket.off("set-video-source", handleSuccess);
       socket.off("error", handleError);
     };
+    cancelSubmitRef.current = cleanup;
 
     const handleSuccess: Parameters<typeof socket.on<"set-video-source">>[1] = () => {
       cleanup();
@@ -150,7 +161,11 @@ function SetSource({ route, navigation }: SetSourceScreenProps) {
   return (
     <SafeAreaView style={styles.container} edges={["top", "bottom"]}>
       <AppBar title="Set source" subtitle={subtitle} back onBackPress={() => navigation.goBack()} />
-      <VideoBlock state="empty" isHost={isHost} />
+      <VideoBlock
+        state="empty"
+        isHost={isHost}
+        hostEmptyText={activeTab === "file" ? "Choose a video below to start the show" : undefined}
+      />
 
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <SegmentedControl

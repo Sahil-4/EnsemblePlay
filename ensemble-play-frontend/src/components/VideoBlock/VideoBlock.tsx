@@ -17,6 +17,7 @@ type VideoBlockState = "empty" | "loading" | "playing" | "paused" | "error" | "p
 type VideoBlockProps = {
   state: VideoBlockState;
   isHost?: boolean;
+  hostEmptyText?: string;
   remoteURL?: string | null;
   paused?: boolean;
   videoRef?: Ref<VideoRef>;
@@ -61,6 +62,7 @@ type VideoBlockProps = {
 function VideoBlock({
   state,
   isHost,
+  hostEmptyText = "Paste a URL below to start the show",
   remoteURL,
   paused,
   videoRef,
@@ -125,9 +127,7 @@ function VideoBlock({
             <Icon name="play" size={24} color={colors.text2} />
           </View>
           <Text style={styles.emptyText}>
-            {isHost
-              ? "Paste a URL below to start the show"
-              : "Waiting for the host to pick something"}
+            {isHost ? hostEmptyText : "Waiting for the host to pick something"}
           </Text>
         </View>
       )}

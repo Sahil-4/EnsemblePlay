@@ -2,7 +2,7 @@ import { create } from "zustand";
 
 import type { MessageData, RoomData, ViewerData } from "../types/socket.types.ts";
 
-type RoomEndedReason = "destroyed" | "kicked" | "connection-lost" | null;
+export type RoomEndedReason = "destroyed" | "kicked" | "connection-lost" | null;
 
 type RoomStore = {
   roomId: string | null;
