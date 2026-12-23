@@ -5,10 +5,7 @@ module.exports = {
   transformIgnorePatterns: [
     "node_modules/(?!((jest-)?react-native|@react-native(-community|-async-storage)?|@react-navigation|react-native-gesture-handler|react-native-reanimated|react-native-worklets|react-native-screens|react-native-safe-area-context|react-native-toast-message|react-native-permissions)/)",
   ],
-  setupFiles: [
-    "./node_modules/react-native-gesture-handler/jestSetup.js",
-    "./jest.setup.js",
-  ],
+  setupFiles: ["./node_modules/react-native-gesture-handler/jestSetup.js", "./jest.setup.js"],
   collectCoverageFrom: [
     "src/**/*.{ts,tsx}",
     "!src/**/*.d.ts",

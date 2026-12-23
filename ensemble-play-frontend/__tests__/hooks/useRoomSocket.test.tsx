@@ -648,7 +648,7 @@ describe("useRoomSocket — play", () => {
     await renderHook(() => useRoomSocket("room-abc"));
 
     await act(async () => {
-      handlers["play"]({ data: { playbackTime: 30, serverTime: 1000 } });
+      handlers.play({ data: { playbackTime: 30, serverTime: 1000 } });
     });
 
     expect(usePlaybackStore.getState().isPlaying).toBe(true);
@@ -661,7 +661,7 @@ describe("useRoomSocket — play", () => {
     await renderHook(() => useRoomSocket("room-abc"));
 
     await act(async () => {
-      handlers["play"]({ data: undefined });
+      handlers.play({ data: undefined });
     });
 
     expect(usePlaybackStore.getState().isPlaying).toBe(false);
@@ -681,7 +681,7 @@ describe("useRoomSocket — pause", () => {
     await renderHook(() => useRoomSocket("room-abc"));
 
     await act(async () => {
-      handlers["pause"]({ data: { playbackTime: 15, serverTime: 2000 } });
+      handlers.pause({ data: { playbackTime: 15, serverTime: 2000 } });
     });
 
     expect(usePlaybackStore.getState().isPlaying).toBe(false);
@@ -697,7 +697,7 @@ describe("useRoomSocket — pause", () => {
     await renderHook(() => useRoomSocket("room-abc"));
 
     await act(async () => {
-      handlers["pause"]({ data: undefined });
+      handlers.pause({ data: undefined });
     });
 
     expect(usePlaybackStore.getState().isPlaying).toBe(true);
@@ -714,7 +714,7 @@ describe("useRoomSocket — seek", () => {
     await renderHook(() => useRoomSocket("room-abc"));
 
     await act(async () => {
-      handlers["seek"]({ data: { playbackTime: 75, serverTime: 3000 } });
+      handlers.seek({ data: { playbackTime: 75, serverTime: 3000 } });
     });
 
     expect(usePlaybackStore.getState().currentTime).toBe(75);
@@ -726,7 +726,7 @@ describe("useRoomSocket — seek", () => {
     await renderHook(() => useRoomSocket("room-abc"));
 
     await act(async () => {
-      handlers["seek"]({ data: undefined });
+      handlers.seek({ data: undefined });
     });
 
     expect(usePlaybackStore.getState().currentTime).toBe(0);
@@ -742,7 +742,7 @@ describe("useRoomSocket — error", () => {
     await renderHook(() => useRoomSocket("room-abc"));
 
     await act(async () => {
-      handlers["error"]({ error: "Socket error occurred", data: undefined });
+      handlers.error({ error: "Socket error occurred", data: undefined });
     });
 
     expect(useRoomStore.getState().error).toBe("Socket error occurred");
@@ -754,7 +754,7 @@ describe("useRoomSocket — error", () => {
     await renderHook(() => useRoomSocket("room-abc"));
 
     await act(async () => {
-      handlers["error"]({ data: { message: "Something failed" } });
+      handlers.error({ data: { message: "Something failed" } });
     });
 
     expect(useRoomStore.getState().error).toBe("Something failed");
@@ -766,7 +766,7 @@ describe("useRoomSocket — error", () => {
     await renderHook(() => useRoomSocket("room-abc"));
 
     await act(async () => {
-      handlers["error"]({ data: undefined });
+      handlers.error({ data: undefined });
     });
 
     expect(useRoomStore.getState().error).toBe("Something went wrong");
