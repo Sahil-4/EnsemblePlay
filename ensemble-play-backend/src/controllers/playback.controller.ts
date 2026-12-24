@@ -119,6 +119,11 @@ class PlaybackController {
       emitControllerError(socket, error);
     }
   }
+
+  /** Answers only through the ack, so the caller can time the round trip. */
+  timeSync(ack?: (res: unknown) => void): void {
+    if (typeof ack === "function") ack(successResponse(this.service.getServerTime()));
+  }
 }
 
 export const playbackController = new PlaybackController(playbackService);

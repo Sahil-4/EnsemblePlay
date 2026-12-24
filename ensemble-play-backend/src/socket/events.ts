@@ -28,5 +28,7 @@ export const EVENTS = {
   PAUSE: "pause",
   SEEK: "seek",
 
+  TIME_SYNC: "time-sync",
+
   DISCONNECT: "disconnect",
 } as const;

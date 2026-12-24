@@ -37,6 +37,7 @@ export interface ClientToServerEvents {
   [EVENTS.PLAY]: (args: PlayDTO, ack?: (res: unknown) => void) => void;
   [EVENTS.PAUSE]: (args: PauseDTO, ack?: (res: unknown) => void) => void;
   [EVENTS.SEEK]: (args: SeekDTO, ack?: (res: unknown) => void) => void;
+  [EVENTS.TIME_SYNC]: (args: unknown, ack?: (res: unknown) => void) => void;
 }
 
 // Events server to client

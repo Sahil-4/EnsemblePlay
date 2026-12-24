@@ -13,9 +13,10 @@ class PlaybackService {
       throw new ServiceError(SERVICE_ERROR.ROOM_NOT_FOUND, "room not found");
     }
 
-    room.setPlaybackSource(source);
+    const serverTime = Date.now();
+    room.setPlaybackSource(source, serverTime);
 
-    return { ...source, serverTime: Date.now() };
+    return { ...source, serverTime };
   }
 
   getPlaybackInfo(roomId: string): { playback: Playback } {
@@ -67,6 +68,11 @@ class PlaybackService {
     room.setPlaybackCurrentTime(playbackTime).setPlaybackLastSynced(serverTime);
 
     return { playbackTime, serverTime };
+  }
+
+  /** The clock every `serverTime` and `lastSynced` is stamped with, in ms. */
+  getServerTime(): { serverTime: number } {
+    return { serverTime: Date.now() };
   }
 }
 

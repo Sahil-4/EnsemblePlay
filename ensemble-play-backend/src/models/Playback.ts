@@ -29,9 +29,10 @@ class Playback {
   /**
    * Replaces the whole source so no field from the previous source type lingers.
    * A different source restarts at 0; re-setting the same one keeps the position.
-   * `isPlaying` is never touched here.
+   * `isPlaying` is never touched here: a playing room plays the new source from
+   * `serverTime` on.
    */
-  setSource(source: VideoSource) {
+  setSource(source: VideoSource, serverTime: number = Date.now()) {
     const next =
       source.sourceType === "local"
         ? { remoteURL: null, label: source.label, sizeBytes: source.sizeBytes }
@@ -49,7 +50,7 @@ class Playback {
 
     if (changed) {
       this.currentTime = 0;
-      this.lastSynced = null;
+      this.lastSynced = this.isPlaying ? serverTime : null;
     }
     return this;
   }

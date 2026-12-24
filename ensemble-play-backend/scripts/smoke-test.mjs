@@ -267,6 +267,28 @@ async function suiteChat(host, v1, v2, roomId) {
   );
 }
 
+async function suiteTimeSync() {
+  section("Time sync — no room needed");
+
+  const socket = await connect("time sync");
+  const before = Date.now();
+  const res = await Promise.race([
+    new Promise((r) => socket.emit("time-sync", {}, r)),
+    new Promise((r) => setTimeout(() => r(null), EVENT_TIMEOUT_MS)),
+  ]);
+  check(res?.success === true, "time-sync: answers through the ack");
+  check(Number.isInteger(res?.data?.serverTime), "time-sync: serverTime is in whole ms");
+  // Loose, because the server may run on another machine.
+  check(Math.abs(res?.data?.serverTime - before) < 60_000, "time-sync: serverTime is current");
+
+  let answered = false;
+  socket.onAny(() => (answered = true));
+  socket.emit("time-sync");
+  socket.emit("time-sync", "not an object", "not a function");
+  await sleep(SETTLE_MS);
+  check(!answered && socket.connected, "time-sync: without an ack nothing is sent");
+}
+
 async function suitePlayback(host, v1, roomId) {
   const remoteURL =
     "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4";
@@ -283,6 +305,7 @@ async function suitePlayback(host, v1, roomId) {
   await sleep(SETTLE_MS);
   let room = await getAdminRoom(roomId);
   check(room?.playback.remoteURL === remoteURL, "admin: remoteURL updated");
+  check(Number.isInteger(srcRes?.data?.serverTime), "set-video-source: carries serverTime");
 
   section("Play");
 
@@ -310,6 +333,23 @@ async function suitePlayback(host, v1, roomId) {
   room = await getAdminRoom(roomId);
   check(room?.playback.currentTime === 120, "admin: currentTime=120");
   check(room?.playback.isPlaying === true, "admin: still playing after seek");
+
+  section("Change video source while playing");
+
+  const newSrcAtViewer = waitFor(v1, "set-video-source");
+  host.emit("set-video-source", { roomId, remoteURL: `${remoteURL}?other` });
+  const newSrcRes = await newSrcAtViewer;
+  await sleep(SETTLE_MS);
+  room = await getAdminRoom(roomId);
+  check(room?.playback.isPlaying === true, "admin: still playing after a new source");
+  check(room?.playback.currentTime === 0, "admin: new source starts at 0");
+  check(
+    room?.playback.lastSynced === newSrcRes?.data?.serverTime,
+    "admin: new source is timed from serverTime",
+  );
+  const backAtViewer = waitFor(v1, "set-video-source");
+  host.emit("set-video-source", { roomId, remoteURL });
+  await backAtViewer;
 
   section("Pause");
 
@@ -527,6 +567,7 @@ async function main() {
 
   try {
     await suite("HTTP Endpoints", suiteHttp);
+    await suite("Time Sync", suiteTimeSync);
     await suite("Room Lifecycle", async () => {
       roomCtx = await suiteRoomLifecycle();
     });

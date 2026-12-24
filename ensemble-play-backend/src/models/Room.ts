@@ -61,8 +61,8 @@ class Room {
     return this;
   }
 
-  setPlaybackSource(source: VideoSource) {
-    this.playbackInfo.setSource(source);
+  setPlaybackSource(source: VideoSource, serverTime: number) {
+    this.playbackInfo.setSource(source, serverTime);
     return this;
   }
 

@@ -67,11 +67,21 @@ describe("Playback", () => {
     ])("resets the position when %s changes, keeping isPlaying", (_field, first, next) => {
       playback.setSource(first).setIsPlaying(true).setCurrentTime(42).setLastSynced(1000);
 
-      playback.setSource(next);
+      playback.setSource(next, 5000);
+
+      expect(playback.currentTime).toBe(0);
+      expect(playback.lastSynced).toBe(5000);
+      expect(playback.isPlaying).toBe(true);
+    });
+
+    it("has no sync time for a new source while paused", () => {
+      playback.setSource(local).setCurrentTime(42).setLastSynced(1000);
+
+      playback.setSource(remote, 5000);
 
       expect(playback.currentTime).toBe(0);
       expect(playback.lastSynced).toBeNull();
-      expect(playback.isPlaying).toBe(true);
+      expect(playback.isPlaying).toBe(false);
     });
 
     it.each([

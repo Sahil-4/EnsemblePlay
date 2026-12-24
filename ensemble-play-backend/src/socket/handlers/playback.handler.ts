@@ -33,4 +33,8 @@ export const registerPlaybackHandlers = (
     logger.debug("event received", { event: EVENTS.SEEK, socketId: socket.id });
     controller.seek(socket, io, payload, ack);
   });
+
+  socket.on(EVENTS.TIME_SYNC, (_payload: unknown, ack?: (res: unknown) => void) => {
+    controller.timeSync(ack);
+  });
 };

@@ -73,8 +73,27 @@ describe("PlaybackService", () => {
       expect(room.getPlaybackInfo().lastSynced).toBeNull();
     });
 
+    it("a new source while playing starts from the announced serverTime", () => {
+      service.play(room.getRoomId(), 30);
+      const { serverTime } = service.setVideoSource(room.getRoomId(), remote);
+      expect(room.getPlaybackInfo()).toMatchObject({
+        isPlaying: true,
+        currentTime: 0,
+        lastSynced: serverTime,
+      });
+    });
+
     it("throws ROOM_NOT_FOUND for an unknown room", () => {
       expect(() => service.setVideoSource("bad-room", remote)).toThrow(ServiceError);
+    });
+  });
+
+  describe("getServerTime", () => {
+    it("returns the current time without a room", () => {
+      const before = Date.now();
+      const { serverTime } = service.getServerTime();
+      expect(serverTime).toBeGreaterThanOrEqual(before);
+      expect(serverTime).toBeLessThanOrEqual(Date.now());
     });
   });
 
