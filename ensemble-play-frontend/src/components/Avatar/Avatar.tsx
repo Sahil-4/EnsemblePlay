@@ -12,6 +12,8 @@ type AvatarProps = {
   host?: boolean;
   paletteIdx?: number;
   decorative?: boolean;
+  /** One dark colour instead of the gradient, so a small initial stays readable. */
+  flat?: boolean;
 };
 
 function hashName(name: string): number {
@@ -31,14 +33,21 @@ function Avatar({
   host = false,
   paletteIdx,
   decorative = false,
+  flat = false,
 }: AvatarProps) {
   const idx = paletteIdx !== undefined ? paletteIdx : hashName(name) % colors.avatars.length;
   const [c1, c2] = colors.avatars[idx];
   const initial = name.trim()[0]?.toUpperCase() ?? "?";
 
   const circle = (
-    <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2 }]}>
-      <GradientFill colors={[c1, c2]} borderRadius={size / 2} />
+    <View
+      style={[
+        styles.circle,
+        { width: size, height: size, borderRadius: size / 2 },
+        flat && { backgroundColor: colors.avatarsFlat[idx] },
+      ]}
+    >
+      {!flat && <GradientFill colors={[c1, c2]} borderRadius={size / 2} />}
       {!decorative && <Text style={[styles.initial, { fontSize: size * 0.42 }]}>{initial}</Text>}
     </View>
   );

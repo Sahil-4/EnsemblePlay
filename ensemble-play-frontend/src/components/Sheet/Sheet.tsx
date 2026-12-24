@@ -1,7 +1,10 @@
-import { ReactNode, useEffect, useRef } from "react";
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ReactNode } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, fonts, withAlpha } from "@constants/theme.ts";
+import { useHardwareBack } from "@hooks/useHardwareBack.ts";
+import { useKeyboardPadding } from "@hooks/useKeyboardPadding.ts";
 import Icon from "../Icon/Icon.tsx";
 
 type SheetProps = {
@@ -24,20 +27,8 @@ const MIN_BOTTOM_PADDING = 24;
  */
 function Sheet({ title, note, onClose, children }: SheetProps) {
   const insets = useSafeAreaInsets();
-
-  // Registered once per open: the newest handler wins, so re-registering on every
-  // new `onClose` could jump ahead of something opened on top of this sheet.
-  const onCloseRef = useRef(onClose);
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      onCloseRef.current();
-      return true;
-    });
-    return () => subscription.remove();
-  }, []);
+  const keyboardPadding = useKeyboardPadding();
+  useHardwareBack(onClose);
 
   return (
     <View style={StyleSheet.absoluteFill} accessibilityViewIsModal onAccessibilityEscape={onClose}>
@@ -51,7 +42,7 @@ function Sheet({ title, note, onClose, children }: SheetProps) {
         accessibilityElementsHidden
         importantForAccessibility="no"
       />
-      <View style={styles.sheet}>
+      <Animated.View style={[styles.sheet, keyboardPadding]}>
         <View style={styles.header}>
           <Text style={styles.title} accessibilityRole="header" numberOfLines={1}>
             {title}
@@ -77,7 +68,7 @@ function Sheet({ title, note, onClose, children }: SheetProps) {
         >
           {children}
         </ScrollView>
-      </View>
+      </Animated.View>
     </View>
   );
 }

@@ -1,37 +1,42 @@
-import { useEffect, useRef, useState } from "react";
-import { BackHandler } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
+import { useHardwareBack } from "./useHardwareBack.ts";
 import { useSocket } from "./useSocket.ts";
 import { useRoomStore } from "@store/roomStore.ts";
-import type { PanelTab } from "@components/Room/PanelTabs.tsx";
 import type { RootStackParamList } from "../navigation/types.ts";
 
 /**
- * Leaving Room: every way out goes through one confirm sheet, except the exits
- * this hook triggers itself. Hardware back closes an open chat first.
+ * Leaving Room: every way out goes through one confirm dialog, except once the room
+ * has ended. Whatever opens later (full screen, a sheet, a dialog) registers its own
+ * back handler and so closes before this one asks to leave.
  */
-export function useRoomExit(
-  roomId: string,
-  activeTab: PanelTab,
-  setActiveTab: (tab: PanelTab) => void
-) {
+export function useRoomExit(roomId: string) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const socket = useSocket();
   const isHost = useRoomStore((state) => state.isHost);
+  const endedReason = useRoomStore((state) => state.endedReason);
+  const clearEndedReason = useRoomStore((state) => state.clearEndedReason);
 
   // Set before this screen's own navigation so `beforeRemove` lets it through.
   const bypassRemoveRef = useRef(false);
-  const exitToHome = () => {
+  const exitToHome = useCallback(() => {
     bypassRemoveRef.current = true;
+    clearEndedReason();
     // Not `popToTop()`: a deep link opens Room with no Home beneath it.
     navigation.reset({ index: 0, routes: [{ name: "Home" }] });
-  };
+  }, [navigation, clearEndedReason]);
 
   const [exitConfirmVisible, setExitConfirmVisible] = useState(false);
+  const askToLeave = useCallback(() => setExitConfirmVisible(true), []);
+  const cancelExit = useCallback(() => setExitConfirmVisible(false), []);
 
-  const handleConfirmExit = () => {
+  useEffect(() => {
+    if (endedReason) setExitConfirmVisible(false);
+  }, [endedReason]);
+
+  const confirmExit = () => {
     setExitConfirmVisible(false);
     // An emit made while disconnected would be buffered and sent after reconnecting,
     // from a socket in no room. The server drops the viewer itself, so just leave.
@@ -41,7 +46,7 @@ export function useRoomExit(
     }
     if (isHost) {
       // The `room-destroyed` broadcast reaches the sender too, and Room's ended
-      // overlay takes over from there.
+      // card takes over from there.
       socket.emit("destroy-room", { roomId });
     } else {
       // The leave broadcast excludes the sender, so there is no reply to wait for.
@@ -50,30 +55,20 @@ export function useRoomExit(
     }
   };
 
+  const requestExit = endedReason ? exitToHome : askToLeave;
+
   useEffect(() => {
     const unsubscribe = navigation.addListener("beforeRemove", (e) => {
       if (bypassRemoveRef.current) return;
       e.preventDefault();
-      setExitConfirmVisible(true);
+      requestExit();
     });
     return unsubscribe;
-  }, [navigation]);
+  }, [navigation, requestExit]);
 
   // `beforeRemove` never fires when Room is the only screen (a deep-link start):
   // Android would just background the app, so hardware back is handled here too.
-  useEffect(() => {
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (bypassRemoveRef.current) return false;
-      // The chat overlay covers the room, so back closes it before it can mean "leave".
-      if (activeTab === "chat") {
-        setActiveTab("viewers");
-        return true;
-      }
-      setExitConfirmVisible(true);
-      return true;
-    });
-    return () => subscription.remove();
-  }, [activeTab, setActiveTab]);
+  useHardwareBack(requestExit);
 
-  return { exitConfirmVisible, setExitConfirmVisible, handleConfirmExit, exitToHome };
+  return { exitConfirmVisible, askToLeave, cancelExit, confirmExit, exitToHome };
 }

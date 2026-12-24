@@ -1,5 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, fonts, withAlpha } from "@constants/theme.ts";
+import { useHardwareBack } from "@hooks/useHardwareBack.ts";
 import Button from "../Button/Button.tsx";
 import Icon, { IconName } from "../Icon/Icon.tsx";
 
@@ -12,6 +14,8 @@ type ConfirmSheetProps = {
   danger?: boolean;
   onCancel?: () => void;
   onConfirm?: () => void;
+  /** Closes the sheet on hardware back. Without it, back is left to the screen. */
+  onBack?: () => void;
 };
 
 function ConfirmSheet({
@@ -23,10 +27,14 @@ function ConfirmSheet({
   danger = true,
   onCancel,
   onConfirm,
+  onBack,
 }: ConfirmSheetProps) {
+  const insets = useSafeAreaInsets();
+  useHardwareBack(() => onBack?.(), !!onBack);
+
   return (
-    <View style={[StyleSheet.absoluteFill, styles.scrim]}>
-      <View style={styles.sheet}>
+    <View style={[StyleSheet.absoluteFill, styles.scrim]} accessibilityViewIsModal>
+      <View style={[styles.sheet, { paddingBottom: Math.max(26, insets.bottom + 8) }]}>
         <View style={styles.grabber} />
         <View style={styles.headerRow}>
           <View style={[styles.iconChip, danger ? styles.iconChipDanger : styles.iconChipBrand]}>
@@ -63,7 +71,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 22,
     paddingTop: 14,
     paddingHorizontal: 22,
-    paddingBottom: 26,
     borderTopWidth: 1,
     borderTopColor: colors.border,
   },

@@ -20,6 +20,9 @@ type ButtonProps = {
   fullWidth?: boolean;
   small?: boolean;
   disabled?: boolean;
+  /** Read by screen readers instead of the text. */
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -33,6 +36,8 @@ function Button({
   fullWidth,
   small,
   disabled,
+  accessibilityLabel,
+  accessibilityHint,
   style,
 }: ButtonProps) {
   const height = small ? 38 : 48;
@@ -41,6 +46,8 @@ function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}

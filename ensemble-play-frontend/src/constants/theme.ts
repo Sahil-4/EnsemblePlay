@@ -36,6 +36,11 @@ const colors = {
   online: "#36E0A6",
   warn: "#FFB547",
 
+  // Player area, and the shade over a video that keeps white controls readable (4.6:1
+  // on a white picture)
+  playerBackground: "#000000",
+  playerShade: "rgba(0, 0, 0, 0.55)",
+
   // Fill of the main button; white text on it is 5.7:1
   buttonFill: "#7C3AED",
 
@@ -52,6 +57,17 @@ const colors = {
     ["#9775FA", "#6741D9"],
     ["#FF8787", "#C92A2A"],
     ["#63E6BE", "#0CA678"],
+  ],
+  // The same hues, dark enough for white initials (4.5:1), which the gradients are not
+  avatarsFlat: [
+    "#B8326A",
+    "#B84A06",
+    "#8A6100",
+    "#2B7D39",
+    "#1868B0",
+    "#6741D9",
+    "#C92A2A",
+    "#0A7A5C",
   ],
 
   // Destructive accent — distinct from `error`/`secondary`, used by danger buttons & overlays

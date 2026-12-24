@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { BackHandler } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type {
   NativeStackNavigationOptions,
   NativeStackNavigationProp,
 } from "@react-navigation/native-stack";
 
+import { useHardwareBack } from "./useHardwareBack.ts";
 import type { RootStackParamList } from "../navigation/types.ts";
 
 const FULL_SCREEN_OPTIONS: NativeStackNavigationOptions = {
@@ -37,15 +37,10 @@ export function useFullScreen() {
   useEffect(() => {
     if (!isFullScreen) return;
     navigation.setOptions(FULL_SCREEN_OPTIONS);
-    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
-      setIsFullScreen(false);
-      return true;
-    });
-    return () => {
-      subscription.remove();
-      navigation.setOptions(NORMAL_OPTIONS);
-    };
+    return () => navigation.setOptions(NORMAL_OPTIONS);
   }, [isFullScreen, navigation]);
+
+  useHardwareBack(exit, isFullScreen);
 
   return { isFullScreen, enter, exit };
 }

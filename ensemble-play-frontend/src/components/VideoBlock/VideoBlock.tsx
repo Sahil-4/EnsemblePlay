@@ -1,33 +1,39 @@
 import { Ref } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import Svg, { Defs, Pattern, Rect } from "react-native-svg";
+import { StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
 import Video, { OnLoadData, OnProgressData, OnVideoErrorData, VideoRef } from "react-native-video";
-import { colors, fonts, withAlpha } from "@constants/theme.ts";
+import { colors, fonts } from "@constants/theme.ts";
 import Icon from "../Icon/Icon.tsx";
-import Chip from "../Chip/Chip.tsx";
 import Button from "../Button/Button.tsx";
+import { formatFileSize } from "../../lib/pickHostVideo.ts";
+import { shortenMiddle } from "../../lib/sourceTitle.ts";
 
 // "pick": the host chose a local file and this device has no copy picked yet.
 type VideoBlockState = "empty" | "loading" | "playing" | "paused" | "error" | "pick";
+
+const MAX_LABEL_LENGTH = 28;
 
 type VideoBlockProps = {
   state: VideoBlockState;
   isHost?: boolean;
   hostEmptyText?: string;
+  /** Shows a button instead of `hostEmptyText` when the host has no video yet. */
+  onChooseVideo?: () => void;
   remoteURL?: string | null;
   paused?: boolean;
   videoRef?: Ref<VideoRef>;
   onLoad?: (data: OnLoadData) => void;
   onProgress?: (data: OnProgressData) => void;
   onError?: (data: OnVideoErrorData) => void;
-  watchingCount?: number;
+  hostName?: string | null;
   pickLabel?: string | null;
+  pickSize?: number | null;
   onPickFile?: () => void;
   // `showNotificationControls` is what starts the Android foreground service;
   // `playInBackground` alone only stops the player being force-paused.
   playInBackground?: boolean;
   showNotificationControls?: boolean;
   roomId?: string;
+  style?: StyleProp<ViewStyle>;
 };
 
 // The loading ring is static on purpose: a looping animation never lets
@@ -36,42 +42,28 @@ function VideoBlock({
   state,
   isHost,
   hostEmptyText = "Paste a URL below to start the show",
+  onChooseVideo,
   remoteURL,
   paused,
   videoRef,
   onLoad,
   onProgress,
   onError,
-  watchingCount,
+  hostName,
   pickLabel,
+  pickSize,
   onPickFile,
   playInBackground,
   showNotificationControls,
   roomId,
+  style,
 }: VideoBlockProps) {
   const showVideo =
     (state === "loading" || state === "playing" || state === "paused") && !!remoteURL;
+  const fileName = pickLabel ? shortenMiddle(pickLabel, MAX_LABEL_LENGTH) : "a video";
 
   return (
-    <View style={styles.container}>
-      {state === "empty" && (
-        <Svg style={StyleSheet.absoluteFill}>
-          <Defs>
-            <Pattern
-              id="videoBlockStripes"
-              width={24}
-              height={24}
-              patternUnits="userSpaceOnUse"
-              patternTransform="rotate(45)"
-            >
-              <Rect x="0" y="0" width="24" height="12" fill={colors.surface} />
-              <Rect x="0" y="12" width="24" height="12" fill={colors.surface2} />
-            </Pattern>
-          </Defs>
-          <Rect width="100%" height="100%" fill="url(#videoBlockStripes)" opacity={0.7} />
-        </Svg>
-      )}
-
+    <View style={[styles.container, style]}>
       {showVideo && (
         <Video
           ref={videoRef}
@@ -95,56 +87,57 @@ function VideoBlock({
       )}
 
       {state === "empty" && (
-        <View style={[StyleSheet.absoluteFill, styles.centerState]}>
-          <View style={styles.playCircle}>
-            <Icon name="play" size={24} color={colors.text2} />
-          </View>
-          <Text style={styles.emptyText}>
-            {isHost ? hostEmptyText : "Waiting for the host to pick something"}
+        <View style={[StyleSheet.absoluteFill, styles.message]}>
+          <Text style={styles.body}>
+            {!isHost
+              ? "Waiting for the host to pick a video"
+              : onChooseVideo
+                ? "No video yet"
+                : hostEmptyText}
           </Text>
+          {isHost && onChooseVideo && (
+            <Button
+              style={styles.action}
+              icon={<Icon name="film" size={20} color={colors.text} />}
+              onPress={onChooseVideo}
+            >
+              Pick a video
+            </Button>
+          )}
         </View>
       )}
 
       {state === "pick" && (
-        <View style={[StyleSheet.absoluteFill, styles.centerState, styles.loadingBackdrop]}>
-          <Icon name="play" size={24} color={colors.text2} />
-          <Text style={styles.emptyText} numberOfLines={3}>
-            {`Host selected ${pickLabel ?? "a file"} — pick your copy`}
+        <View style={[StyleSheet.absoluteFill, styles.message]}>
+          {/* Capped growth: two lines each plus the button must fit a narrow phone's 16:9. */}
+          <Text style={styles.title} numberOfLines={2} maxFontSizeMultiplier={1.15}>
+            {isHost ? "You're" : `${hostName?.trim() || "The host"} is`} playing {fileName}
           </Text>
-          <Button variant="primary" small onPress={onPickFile}>
-            Pick your copy
+          <Text style={styles.body} numberOfLines={2} maxFontSizeMultiplier={1.15}>
+            Pick your own copy {pickSize ? `(${formatFileSize(pickSize)}) ` : ""}to watch in sync
+          </Text>
+          <Button
+            style={styles.action}
+            icon={<Icon name="folder" size={20} color={colors.text} />}
+            onPress={onPickFile}
+          >
+            Choose file
           </Button>
         </View>
       )}
 
       {state === "loading" && (
-        <View style={[StyleSheet.absoluteFill, styles.centerState, styles.loadingBackdrop]}>
+        <View style={[StyleSheet.absoluteFill, styles.message]}>
           <View style={styles.spinnerRing} />
-          <Text style={styles.loadingText}>Buffering…</Text>
+          <Text style={styles.body}>Buffering…</Text>
         </View>
       )}
 
       {state === "error" && (
-        <View style={[StyleSheet.absoluteFill, styles.centerState, styles.loadingBackdrop]}>
+        <View style={[StyleSheet.absoluteFill, styles.message]}>
           <Icon name="alert" size={34} color={colors.danger} />
-          <Text style={styles.errorTitle}>Could not load video</Text>
-          <Text style={styles.errorSubtitle}>The source URL may be broken or unsupported</Text>
-        </View>
-      )}
-
-      {state === "paused" && (
-        <View style={[StyleSheet.absoluteFill, styles.centerState]}>
-          <View style={styles.pausedCircle}>
-            <Icon name="play" size={28} color={colors.text} />
-          </View>
-        </View>
-      )}
-
-      {state === "playing" && watchingCount !== undefined && (
-        <View style={styles.liveBadge}>
-          <Chip tone="live" icon={<View style={styles.liveDot} />}>
-            LIVE · {watchingCount} watching
-          </Chip>
+          <Text style={styles.title}>Could not load video</Text>
+          <Text style={styles.body}>The source URL may be broken or unsupported</Text>
         </View>
       )}
     </View>
@@ -155,33 +148,33 @@ const styles = StyleSheet.create({
   container: {
     width: "100%",
     height: 200,
-    backgroundColor: colors.background,
+    backgroundColor: colors.playerBackground,
     overflow: "hidden",
   },
-  centerState: {
+  message: {
     alignItems: "center",
     justifyContent: "center",
-    gap: 10,
+    gap: 2,
+    paddingHorizontal: 16,
+    // Clears the 44 dp top bar that Room lays over this block.
+    paddingTop: 44,
+    backgroundColor: colors.playerBackground,
   },
-  loadingBackdrop: {
-    backgroundColor: colors.background,
-  },
-  playCircle: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.surface3,
-    borderWidth: 1,
-    borderColor: colors.border,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  emptyText: {
+  title: {
     fontFamily: fonts.body,
-    fontSize: 13,
-    color: colors.text3,
+    fontSize: 17,
+    color: colors.text,
     textAlign: "center",
-    paddingHorizontal: 24,
+  },
+  body: {
+    fontFamily: fonts.body,
+    fontSize: 14,
+    color: colors.text2,
+    textAlign: "center",
+  },
+  action: {
+    height: 44,
+    marginTop: 10,
   },
   spinnerRing: {
     width: 40,
@@ -189,45 +182,8 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderWidth: 3,
     borderColor: colors.surface3,
-    borderTopColor: colors.secondary,
-  },
-  loadingText: {
-    fontFamily: fonts.body,
-    fontSize: 13,
-    color: colors.text2,
-  },
-  errorTitle: {
-    fontFamily: fonts.display,
-    fontSize: 15,
-    color: colors.text,
-  },
-  errorSubtitle: {
-    fontFamily: fonts.body,
-    fontSize: 12,
-    color: colors.text3,
-    textAlign: "center",
-    paddingHorizontal: 24,
-  },
-  pausedCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: withAlpha(colors.background, 0.5),
-    borderWidth: 1,
-    borderColor: withAlpha(colors.text, 0.15),
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  liveBadge: {
-    position: "absolute",
-    left: 12,
-    top: 12,
-  },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: colors.live,
+    borderTopColor: colors.brand,
+    marginBottom: 6,
   },
 });
 

@@ -32,6 +32,10 @@ const ICON_NAMES = [
   "alert",
   "door",
   "wifiOff",
+  "chevron",
+  "film",
+  "expand",
+  "shrink",
   "reactionHeart",
   "reactionFire",
   "reactionLaugh",
@@ -382,7 +386,7 @@ function Icon({ name, size = 18, color = colors.text }: IconProps) {
           strokeLinecap="round"
           strokeLinejoin="round"
         >
-          <Path d="M14 4h4a2 2 0 012 2v12a2 2 0 01-2 2h-4M9 12h11M16 8l4 4-4 4" />
+          <Path d="M14 4H6v16h8M10 12h11M17 8l4 4-4 4" />
         </Svg>
       );
     case "users":
@@ -461,6 +465,67 @@ function Icon({ name, size = 18, color = colors.text }: IconProps) {
           strokeLinejoin="round"
         >
           <Path d="M3 3l18 18M9 17l3-3 3 3M5.5 12.5A9 9 0 0110 10.2M19 12.8a9 9 0 00-3.3-2.4M2 8.8a14 14 0 014.5-2.9M22 8.8a14 14 0 00-8-3.3" />
+        </Svg>
+      );
+    case "chevron":
+      return (
+        <Svg
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={color}
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <Path d="M9 5l7 7-7 7" />
+        </Svg>
+      );
+    case "film":
+      return (
+        <Svg
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={color}
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <Rect x="3" y="5" width="18" height="14" rx="2" />
+          <Path d="M8 5v14M16 5v14" />
+        </Svg>
+      );
+    case "expand":
+      return (
+        <Svg
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={color}
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <Path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+        </Svg>
+      );
+    case "shrink":
+      return (
+        <Svg
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke={color}
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <Path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
         </Svg>
       );
     case "reactionHeart":

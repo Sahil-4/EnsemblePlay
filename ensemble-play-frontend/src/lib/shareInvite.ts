@@ -1,4 +1,5 @@
 import { Share } from "react-native";
+import Clipboard from "@react-native-clipboard/clipboard";
 import Toast from "react-native-toast-message";
 
 import { colors } from "@constants/theme.ts";
@@ -20,4 +21,14 @@ export async function shareInvite(roomId: string): Promise<void> {
       props: { icon: "alert", iconColor: colors.danger },
     });
   }
+}
+
+/** Copies the room code and says so in a toast. */
+export function copyRoomCode(roomId: string): void {
+  Clipboard.setString(roomId);
+  Toast.show({
+    type: "default",
+    text1: "Room code copied",
+    props: { icon: "check", iconColor: colors.online },
+  });
 }

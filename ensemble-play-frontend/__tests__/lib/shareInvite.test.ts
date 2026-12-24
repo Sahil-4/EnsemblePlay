@@ -1,7 +1,8 @@
 import { Share } from "react-native";
+import Clipboard from "@react-native-clipboard/clipboard";
 import Toast from "react-native-toast-message";
 
-import { buildInviteMessage, shareInvite } from "../../src/lib/shareInvite.ts";
+import { buildInviteMessage, copyRoomCode, shareInvite } from "../../src/lib/shareInvite.ts";
 
 jest.mock("react-native-toast-message", () => ({
   __esModule: true,
@@ -39,5 +40,13 @@ describe("shareInvite", () => {
     expect(mockToast).toHaveBeenCalledWith(
       expect.objectContaining({ text1: "Couldn't open the share menu" })
     );
+  });
+});
+
+describe("copyRoomCode", () => {
+  it("copies the code and says so", () => {
+    copyRoomCode("5GXVTI1B");
+    expect(Clipboard.setString).toHaveBeenCalledWith("5GXVTI1B");
+    expect(mockToast).toHaveBeenCalledWith(expect.objectContaining({ text1: "Room code copied" }));
   });
 });

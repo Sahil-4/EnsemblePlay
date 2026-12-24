@@ -2,10 +2,10 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { colors, fonts } from "@constants/theme.ts";
 import Icon from "../Icon/Icon.tsx";
-import GradientFill from "../GradientFill/GradientFill.tsx";
 
 // Matches the backend's default MAX_MESSAGE_LEN.
 const MAX_MESSAGE_LEN = 500;
+const COUNTER_FROM = 450;
 
 type ChatComposerProps = {
   onSend: (content: string) => void;
@@ -23,82 +23,76 @@ function ChatComposer({ onSend }: ChatComposerProps) {
 
   return (
     <View style={styles.composer}>
-      <View style={styles.composerRow}>
+      {value.length >= COUNTER_FROM && (
+        <Text style={styles.counter}>
+          {value.length} / {MAX_MESSAGE_LEN}
+        </Text>
+      )}
+      <View style={styles.row}>
         <TextInput
           value={value}
           onChangeText={(text) => setValue(text.slice(0, MAX_MESSAGE_LEN))}
-          placeholder="Say something…"
-          placeholderTextColor={colors.text3}
+          placeholder="Say something"
+          placeholderTextColor={colors.text2}
           multiline
-          style={styles.composerInput}
-          accessibilityLabel="Chat message"
+          style={styles.input}
+          accessibilityLabel="Message"
           accessibilityHint="Type a message to send to everyone in the room"
         />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Send message"
           accessibilityHint="Sends your message to everyone in the room"
+          accessibilityState={{ disabled: !trimmed }}
           disabled={!trimmed}
           onPress={handleSend}
-          style={styles.sendButton}
+          style={[styles.sendButton, !trimmed && styles.sendButtonDisabled]}
         >
-          {trimmed && (
-            <GradientFill colors={colors.gradient as [string, string]} borderRadius={14} />
-          )}
-          <Icon name="send" size={18} color={trimmed ? colors.text : colors.text3} />
+          <Icon name="arrow" size={22} color={colors.text} />
         </Pressable>
       </View>
-      <Text style={styles.composerCounter}>
-        {value.length} / {MAX_MESSAGE_LEN}
-      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   composer: {
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSoft,
-    paddingHorizontal: 12,
-    paddingTop: 10,
-    paddingBottom: 12,
+    paddingHorizontal: 16,
   },
-  composerRow: {
+  row: {
     flexDirection: "row",
     alignItems: "flex-end",
     gap: 8,
   },
-  composerInput: {
+  input: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 48,
     maxHeight: 120,
-    borderRadius: 14,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
+    borderRadius: 24,
+    backgroundColor: colors.surface2,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
     fontFamily: fonts.body,
-    fontSize: 14,
+    fontSize: 16,
     color: colors.text,
   },
   sendButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    overflow: "hidden",
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.buttonFill,
     alignItems: "center",
     justifyContent: "center",
   },
-  composerCounter: {
+  sendButtonDisabled: {
+    opacity: 0.5,
+  },
+  counter: {
     fontFamily: fonts.mono,
-    fontSize: 10,
-    color: colors.text4,
+    fontSize: 12,
+    color: colors.text2,
     textAlign: "right",
-    marginTop: 5,
+    marginBottom: 6,
   },
 });
 
