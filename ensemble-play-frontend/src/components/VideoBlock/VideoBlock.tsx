@@ -1,11 +1,18 @@
 import { Ref } from "react";
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from "react-native";
-import Video, { OnLoadData, OnProgressData, OnVideoErrorData, VideoRef } from "react-native-video";
+import Video, {
+  OnLoadData,
+  OnProgressData,
+  OnVideoErrorData,
+  ReactVideoEvents,
+  VideoRef,
+} from "react-native-video";
 import { colors, fonts } from "@constants/theme.ts";
 import Icon from "../Icon/Icon.tsx";
 import Button from "../Button/Button.tsx";
 import { formatFileSize } from "../../lib/pickHostVideo.ts";
 import { shortenMiddle } from "../../lib/sourceTitle.ts";
+import { buildVideoSource } from "../../lib/videoSource.ts";
 
 // "pick": the host chose a local file and this device has no copy picked yet.
 type VideoBlockState = "empty" | "loading" | "playing" | "paused" | "error" | "pick";
@@ -17,11 +24,12 @@ type VideoBlockProps = {
   isHost?: boolean;
   onChooseVideo?: () => void;
   remoteURL?: string | null;
-  paused?: boolean;
   videoRef?: Ref<VideoRef>;
   onLoad?: (data: OnLoadData) => void;
   onProgress?: (data: OnProgressData) => void;
   onError?: (data: OnVideoErrorData) => void;
+  /** Reports of what the player does, for `usePlayerControl`. */
+  playerEvents?: ReactVideoEvents;
   hostName?: string | null;
   pickLabel?: string | null;
   pickSize?: number | null;
@@ -30,6 +38,8 @@ type VideoBlockProps = {
   // `playInBackground` alone only stops the player being force-paused.
   playInBackground?: boolean;
   showNotificationControls?: boolean;
+  /** Android: leaving the app shrinks the video into a small window. */
+  enterPictureInPictureOnLeave?: boolean;
   roomId?: string;
   style?: StyleProp<ViewStyle>;
 };
@@ -41,17 +51,18 @@ function VideoBlock({
   isHost,
   onChooseVideo,
   remoteURL,
-  paused,
   videoRef,
   onLoad,
   onProgress,
   onError,
+  playerEvents,
   hostName,
   pickLabel,
   pickSize,
   onPickFile,
   playInBackground,
   showNotificationControls,
+  enterPictureInPictureOnLeave,
   roomId,
   style,
 }: VideoBlockProps) {
@@ -64,19 +75,17 @@ function VideoBlock({
       {showVideo && (
         <Video
           ref={videoRef}
-          source={{
-            uri: remoteURL as string,
-            metadata: {
-              title: "EnsemblePlay",
-              subtitle: roomId ? `Room ${roomId}` : undefined,
-            },
-          }}
-          paused={paused}
+          source={buildVideoSource(remoteURL as string, roomId)}
+          // Never changes: play and pause go through `videoRef`, because prop changes only
+          // reach the player while the app is open.
+          paused
           controls={false}
           resizeMode="contain"
           style={StyleSheet.absoluteFill}
           playInBackground={playInBackground}
           showNotificationControls={showNotificationControls}
+          enterPictureInPictureOnLeave={enterPictureInPictureOnLeave}
+          {...playerEvents}
           onLoad={onLoad}
           onProgress={onProgress}
           onError={onError}

@@ -1,7 +1,10 @@
 package com.ensembleplay
 
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Color
 import android.os.Bundle
+import androidx.lifecycle.Lifecycle
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
@@ -43,5 +46,26 @@ class MainActivity : ReactActivity() {
     val newIntent = toSharedMediaIntent(intent)
     setIntent(newIntent)
     super.onNewIntent(newIntent)
+  }
+
+  // The file picker, the share menu and other apps opened from here are not "leaving the
+  // app", which would shrink a playing video into the small window.
+  override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+    intent.addFlags(Intent.FLAG_ACTIVITY_NO_USER_ACTION)
+    super.startActivityForResult(intent, requestCode, options)
+  }
+
+  override fun onPictureInPictureModeChanged(
+      isInPictureInPictureMode: Boolean,
+      newConfig: Configuration,
+  ) {
+    super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+    // Seen beside a video that is not 16:9. The theme's background is white.
+    if (isInPictureInPictureMode) window.decorView.setBackgroundColor(Color.BLACK)
+    // Android reports closing the window and opening the app from it the same way. Only
+    // after closing it is the activity stopped.
+    if (!isInPictureInPictureMode && lifecycle.currentState == Lifecycle.State.CREATED) {
+      reactHost.currentReactContext?.emitDeviceEvent("popUpPlayerClosed")
+    }
   }
 }

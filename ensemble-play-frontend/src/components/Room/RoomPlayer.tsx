@@ -54,6 +54,8 @@ function RoomPlayer({
   );
   const {
     videoRef,
+    playerEvents,
+    canPopUp,
     videoBlockState,
     effectiveUri,
     isPlaying,
@@ -85,13 +87,14 @@ function RoomPlayer({
           pickLabel={label}
           pickSize={sizeBytes}
           onPickFile={onPickOwnCopy}
-          paused={!isPlaying}
           videoRef={videoRef}
           onLoad={handleLoad}
           onProgress={handleProgress}
           onError={handleVideoError}
+          playerEvents={playerEvents}
           playInBackground
           showNotificationControls
+          enterPictureInPictureOnLeave={canPopUp}
           roomId={roomId}
           style={styles.video}
         />
