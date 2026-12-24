@@ -23,6 +23,11 @@ jest.mock("../../src/lib/profileStorage.ts", () => ({
   getPersistedDisplayName: async () => mockSavedName,
 }));
 
+const mockAddRecentRoom = jest.fn();
+jest.mock("../../src/lib/recentRoomsStorage.ts", () => ({
+  addRecentRoom: (roomId: string) => mockAddRecentRoom(roomId),
+}));
+
 const reply = (event: string, payload: unknown = {}) =>
   act(async () => [...(mockListeners.get(event) ?? [])].forEach((listener) => listener(payload)));
 
@@ -72,6 +77,14 @@ describe("useRoomEntry", () => {
     expect(onBlocked).not.toHaveBeenCalled();
   });
 
+  it("adds the room to recent rooms only once the join succeeded", async () => {
+    await render();
+    expect(mockAddRecentRoom).not.toHaveBeenCalled();
+
+    await reply("room-join-success", { data: { room: makeRoom("NEWROOM1") } });
+    expect(mockAddRecentRoom.mock.calls).toEqual([["NEWROOM1"]]);
+  });
+
   it("waits for the connection on a cold start", async () => {
     mockSocket.connected = false;
     await render();
@@ -87,6 +100,7 @@ describe("useRoomEntry", () => {
     await render();
     expect(mockSocket.emit).not.toHaveBeenCalled();
     expect(onBlocked).toHaveBeenCalledWith();
+    expect(mockAddRecentRoom).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -99,12 +113,14 @@ describe("useRoomEntry", () => {
     expect(onBlocked).toHaveBeenCalledTimes(1);
     expect(onBlocked).toHaveBeenCalledWith(expect.objectContaining({ needsPassword }));
     expect(useRoomStore.getState().error).toBeNull();
+    expect(mockAddRecentRoom).not.toHaveBeenCalled();
   });
 
   it("does not join again when Join or Pick a video already did", async () => {
     holdRoom("NEWROOM1");
     await render(true);
     expect(mockSocket.emit).not.toHaveBeenCalled();
+    expect(mockAddRecentRoom).not.toHaveBeenCalled();
     expect(useRoomStore.getState().roomId).toBe("NEWROOM1");
   });
 

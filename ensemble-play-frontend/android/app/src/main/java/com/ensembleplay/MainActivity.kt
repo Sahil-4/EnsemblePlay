@@ -1,5 +1,6 @@
 package com.ensembleplay
 
+import android.content.Intent
 import android.os.Bundle
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -26,6 +27,19 @@ class MainActivity : ReactActivity() {
   // (font size change, killed process), react-native-screens crashes.
   override fun onCreate(savedInstanceState: Bundle?) {
     supportFragmentManager.fragmentFactory = RNScreensFragmentFactory()
+
+    // Android hands over the original intent again when it recreates or reopens the activity,
+    // so an old invite link would rejoin its room.
+    val fromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+    if (savedInstanceState != null || fromRecents) intent.data = null
+
     super.onCreate(null)
+  }
+
+  // A link tapped while the app was killed arrives here before JavaScript listens for links.
+  // JavaScript then reads it from the activity's intent.
+  override fun onNewIntent(intent: Intent) {
+    setIntent(intent)
+    super.onNewIntent(intent)
   }
 }

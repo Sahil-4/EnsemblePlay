@@ -6,14 +6,13 @@ import { useSocketConnected } from "./useSocketConnected.ts";
 import { usePlaybackStore } from "@store/playbackStore.ts";
 import { useRoomStore } from "@store/roomStore.ts";
 import { getPersistedDisplayName } from "../lib/profileStorage.ts";
+import { addRecentRoom } from "../lib/recentRoomsStorage.ts";
 import type { RootStackParamList } from "../navigation/types.ts";
 
-const ignoreJoined = () => {};
-
 /**
- * Joins the room when Room was opened by an invite link, and clears the room and
- * playback stores on the way out. A link that can't join as it is (no saved name,
- * a password, no such room) calls `onBlocked`, which must be stable.
+ * Joins the room when Room was opened by an invite link and adds it to recent rooms.
+ * Clears the room and playback stores on the way out. A link that can't join as it is
+ * (no saved name, a password, no such room) calls `onBlocked`, which must be stable.
  */
 export function useRoomEntry(
   { roomId, entered }: RootStackParamList["Room"],
@@ -24,7 +23,7 @@ export function useRoomEntry(
   const clearRoom = useRoomStore((state) => state.clearRoom);
   const clearEndedReason = useRoomStore((state) => state.clearEndedReason);
   const clearPlayback = usePlaybackStore((state) => state.clearPlayback);
-  const { failure, join } = useRoomJoin(ignoreJoined);
+  const { failure, join } = useRoomJoin(addRecentRoom);
 
   // Read while rendering: the Room this one replaced clears the store before any
   // effect here runs.
