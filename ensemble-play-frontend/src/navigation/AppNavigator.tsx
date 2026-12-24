@@ -33,6 +33,8 @@ const AppNavigator = () => {
         initialRouteName="Splash"
         screenOptions={{
           headerShown: false,
+          // Full screen in Room is the only landscape state (`useFullScreen`).
+          orientation: "portrait_up",
         }}
       >
         <Stack.Screen name="Splash" component={Splash} />

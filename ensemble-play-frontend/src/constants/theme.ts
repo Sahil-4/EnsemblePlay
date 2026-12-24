@@ -36,6 +36,9 @@ const colors = {
   online: "#36E0A6",
   warn: "#FFB547",
 
+  // Fill of the main button; white text on it is 5.7:1
+  buttonFill: "#7C3AED",
+
   // Brand gradient
   gradient: ["#8B5CF6", "#FF4D8D"],
 

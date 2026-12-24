@@ -21,21 +21,11 @@ import Chip from "@components/Chip/Chip.tsx";
 import { useSocket } from "@hooks/useSocket.ts";
 import { useRoomSocket } from "@hooks/useRoomSocket.ts";
 import { useRoomStore } from "@store/roomStore.ts";
+import { extractRoomCode, ROOM_CODE_LENGTH } from "../lib/extractRoomCode.ts";
 import { getPersistedDisplayName } from "../lib/profileStorage.ts";
 import { addRecentRoom, getRecentRooms, RecentRoomEntry } from "../lib/recentRoomsStorage.ts";
 
 type JoinRoomScreenProps = NativeStackScreenProps<RootStackParamList, "JoinRoom">;
-
-const CODE_LENGTH = 8;
-
-// Accepts a bare 8-character code or an `ensembleplay://room/<code>` link; null otherwise.
-function extractRoomCode(raw: string): string | null {
-  const trimmed = raw.trim();
-  const deepLinkMatch = trimmed.match(/ensembleplay:\/\/room\/([A-Za-z0-9]+)/i);
-  const candidate = (deepLinkMatch ? deepLinkMatch[1] : trimmed).toUpperCase();
-  const cleaned = candidate.replace(/[^A-Z0-9]/g, "");
-  return cleaned.length === CODE_LENGTH ? cleaned : null;
-}
 
 type CodeInputProps = {
   value: string;
@@ -54,7 +44,7 @@ function CodeInput({ value, onChangeText }: CodeInputProps) {
       accessibilityRole="none"
     >
       <View style={styles.codeRow} pointerEvents="none">
-        {Array.from({ length: CODE_LENGTH }).map((_, i) => {
+        {Array.from({ length: ROOM_CODE_LENGTH }).map((_, i) => {
           const isCursor = i === value.length;
           return (
             <View key={i} style={[styles.codeBox, isCursor && styles.codeBoxActive]}>
@@ -75,10 +65,10 @@ function CodeInput({ value, onChangeText }: CodeInputProps) {
             text
               .toUpperCase()
               .replace(/[^A-Z0-9]/g, "")
-              .slice(0, CODE_LENGTH)
+              .slice(0, ROOM_CODE_LENGTH)
           )
         }
-        maxLength={CODE_LENGTH}
+        maxLength={ROOM_CODE_LENGTH}
         autoCapitalize="characters"
         autoCorrect={false}
         spellCheck={false}
@@ -111,7 +101,7 @@ function JoinRoom({ navigation }: JoinRoomScreenProps) {
     })();
   }, []);
 
-  const canJoin = code.length === CODE_LENGTH && !!displayName?.trim() && !!socket && !joining;
+  const canJoin = code.length === ROOM_CODE_LENGTH && !!displayName?.trim() && !!socket && !joining;
 
   const handleDismiss = () => navigation.goBack();
 

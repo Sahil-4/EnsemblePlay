@@ -5,11 +5,9 @@ import {
   StyleProp,
   StyleSheet,
   Text,
-  View,
   ViewStyle,
 } from "react-native";
-import { colors, fonts, withAlpha } from "@constants/theme.ts";
-import GradientFill from "../GradientFill/GradientFill.tsx";
+import { colors, fonts } from "@constants/theme.ts";
 
 type ButtonVariant = "primary" | "ghost" | "soft" | "danger" | "light";
 
@@ -55,25 +53,14 @@ function Button({
           width: fullWidth ? "100%" : undefined,
           opacity: disabled ? 0.5 : pressed ? 0.85 : 1,
         },
+        variant === "primary" && styles.primary,
+        variant === "soft" && styles.soft,
         variant === "ghost" && styles.ghost,
         variant === "danger" && styles.danger,
         variant === "light" && styles.light,
         style,
       ]}
     >
-      {variant === "primary" && (
-        <GradientFill colors={colors.gradient as [string, string]} borderRadius={borderRadius} />
-      )}
-      {variant === "soft" && (
-        <View style={[styles.softWrap, StyleSheet.absoluteFill, { borderRadius }]}>
-          <GradientFill
-            colors={colors.gradient as [string, string]}
-            borderRadius={borderRadius}
-            style={styles.softOpacity}
-          />
-          <View style={[styles.softRing, StyleSheet.absoluteFill, { borderRadius }]} />
-        </View>
-      )}
       {icon}
       <Text
         style={[
@@ -95,13 +82,18 @@ function Button({
 
 const styles = StyleSheet.create({
   // No overflow: "hidden" here on purpose: on Android (RN 0.86, New Architecture) a
-  // clipping Pressable that swaps to an absolutely positioned child (the primary
-  // GradientFill) renders blank. GradientFill rounds its own corners instead.
+  // clipping Pressable that swaps to an absolutely positioned child renders blank.
   base: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
+  },
+  primary: {
+    backgroundColor: colors.buttonFill,
+  },
+  soft: {
+    backgroundColor: colors.surface2,
   },
   ghost: {
     backgroundColor: colors.surface2,
@@ -115,16 +107,6 @@ const styles = StyleSheet.create({
   },
   light: {
     backgroundColor: colors.text,
-  },
-  softWrap: {
-    overflow: "hidden",
-  },
-  softOpacity: {
-    opacity: 0.18,
-  },
-  softRing: {
-    borderWidth: 1,
-    borderColor: withAlpha(colors.primary, 0.35),
   },
   label: {
     fontFamily: fonts.body,
