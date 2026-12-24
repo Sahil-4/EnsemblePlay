@@ -6,6 +6,7 @@ import Home from "../screens/Home";
 import JoinRoom from "../screens/JoinRoom";
 import SetSource from "../screens/SetSource";
 import Room from "../screens/Room";
+import { useSharedMediaLinks } from "@hooks/useSharedMediaLinks.ts";
 import { RootStackParamList } from "./types";
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -26,6 +27,8 @@ const linking: LinkingOptions<RootStackParamList> = {
 };
 
 const AppNavigator = () => {
+  useSharedMediaLinks();
+
   return (
     <NavigationContainer linking={linking}>
       <Stack.Navigator

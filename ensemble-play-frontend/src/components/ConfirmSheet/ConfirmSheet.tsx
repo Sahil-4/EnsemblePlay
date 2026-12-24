@@ -11,9 +11,12 @@ type ConfirmSheetProps = {
   body: string;
   cancelLabel?: string;
   confirmLabel: string;
+  /** A second answer. With it the buttons are stacked, so longer labels fit. */
+  alternativeLabel?: string;
   danger?: boolean;
   onCancel?: () => void;
   onConfirm?: () => void;
+  onAlternative?: () => void;
   /** Closes the sheet on hardware back. Without it, back is left to the screen. */
   onBack?: () => void;
 };
@@ -24,9 +27,11 @@ function ConfirmSheet({
   body,
   cancelLabel = "Cancel",
   confirmLabel,
+  alternativeLabel,
   danger = true,
   onCancel,
   onConfirm,
+  onAlternative,
   onBack,
 }: ConfirmSheetProps) {
   const insets = useSafeAreaInsets();
@@ -43,18 +48,32 @@ function ConfirmSheet({
           <Text style={styles.title}>{title}</Text>
         </View>
         <Text style={styles.body}>{body}</Text>
-        <View style={styles.actions}>
-          <View style={styles.actionFlex}>
+        {alternativeLabel ? (
+          <View style={styles.stackedActions}>
+            <Button variant={danger ? "danger" : "primary"} fullWidth onPress={onConfirm}>
+              {confirmLabel}
+            </Button>
+            <Button variant="ghost" fullWidth onPress={onAlternative}>
+              {alternativeLabel}
+            </Button>
             <Button variant="ghost" fullWidth onPress={onCancel}>
               {cancelLabel}
             </Button>
           </View>
-          <View style={styles.actionFlex}>
-            <Button variant={danger ? "danger" : "primary"} fullWidth onPress={onConfirm}>
-              {confirmLabel}
-            </Button>
+        ) : (
+          <View style={styles.actions}>
+            <View style={styles.actionFlex}>
+              <Button variant="ghost" fullWidth onPress={onCancel}>
+                {cancelLabel}
+              </Button>
+            </View>
+            <View style={styles.actionFlex}>
+              <Button variant={danger ? "danger" : "primary"} fullWidth onPress={onConfirm}>
+                {confirmLabel}
+              </Button>
+            </View>
           </View>
-        </View>
+        )}
       </View>
     </View>
   );
@@ -120,6 +139,9 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: "row",
+    gap: 10,
+  },
+  stackedActions: {
     gap: 10,
   },
   actionFlex: {

@@ -12,6 +12,7 @@ import Field from "@components/Field/Field.tsx";
 import LogoLockup from "@components/Logo/LogoLockup.tsx";
 import ScreenHeader from "@components/ScreenHeader/ScreenHeader.tsx";
 import { useKeyboardPadding } from "@hooks/useKeyboardPadding.ts";
+import { useSharedMediaExit } from "@hooks/useSharedMediaExit.ts";
 import {
   getPersistedAvatarColorIdx,
   getPersistedDisplayName,
@@ -28,6 +29,7 @@ function Profile({ navigation }: ProfileScreenProps) {
   const [editing] = useState(() => navigation.canGoBack());
   const [name, setName] = useState("");
   const [colorIdx, setColorIdx] = useState(0);
+  useSharedMediaExit("Profile");
 
   useEffect(() => {
     let active = true;

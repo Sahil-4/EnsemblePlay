@@ -16,6 +16,7 @@ import ScreenHeader from "@components/ScreenHeader/ScreenHeader.tsx";
 import { useKeyboardPadding } from "@hooks/useKeyboardPadding.ts";
 import { useRoomJoin } from "@hooks/useRoomJoin.ts";
 import { useSavedProfile } from "@hooks/useSavedProfile.ts";
+import { useSharedMediaExit } from "@hooks/useSharedMediaExit.ts";
 import { useSocketConnected } from "@hooks/useSocketConnected.ts";
 import { extractRoomCode, ROOM_CODE_LENGTH } from "../lib/extractRoomCode.ts";
 import { addRecentRoom } from "../lib/recentRoomsStorage.ts";
@@ -34,8 +35,10 @@ function JoinRoom({ navigation, route }: JoinRoomScreenProps) {
 
   const { joining, failure, needsPassword, join, reset } = useRoomJoin((roomId) => {
     addRecentRoom(roomId);
+    dropOlderMedia();
     navigation.replace("Room", { roomId, entered: true });
   }, route.params?.failure);
+  const dropOlderMedia = useSharedMediaExit("JoinRoom", joining);
 
   const handleCodeChange = (nextCode: string) => {
     setPasteFailed(false);

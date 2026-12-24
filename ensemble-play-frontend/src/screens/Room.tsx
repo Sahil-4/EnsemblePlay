@@ -17,6 +17,7 @@ import RoomDialogs from "@components/Room/RoomDialogs.tsx";
 import RoomEndedCard from "@components/Room/RoomEndedCard.tsx";
 import RoomMenuSheet from "@components/Room/RoomMenuSheet.tsx";
 import RoomPlayer from "@components/Room/RoomPlayer.tsx";
+import SharedMediaDialog from "@components/SharedMedia/SharedMediaDialog.tsx";
 import { useCompactTyping } from "@hooks/useCompactTyping.ts";
 import { useFullScreen } from "@hooks/useFullScreen.ts";
 import { useKeyboardPadding } from "@hooks/useKeyboardPadding.ts";
@@ -24,6 +25,7 @@ import { useLocalFilePick } from "@hooks/useLocalFilePick.ts";
 import { useMediaPermissions } from "@hooks/useMediaPermissions.ts";
 import { useRoomEntry } from "@hooks/useRoomEntry.ts";
 import { useRoomExit } from "@hooks/useRoomExit.ts";
+import { useRoomSharedMedia } from "@hooks/useRoomSharedMedia.ts";
 import { useRoomSheets } from "@hooks/useRoomSheets.ts";
 import { useRoomSocket } from "@hooks/useRoomSocket.ts";
 import { useSocket } from "@hooks/useSocket.ts";
@@ -79,8 +81,15 @@ const Room = ({ route }: RoomScreenProps) => {
     clearError();
   }, [error, clearError]);
 
-  const { exitConfirmVisible, askToLeave, cancelExit, confirmExit, exitToHome, exitToJoin } =
-    useRoomExit(roomId);
+  const {
+    exitConfirmVisible,
+    askToLeave,
+    cancelExit,
+    confirmExit,
+    leaveNow,
+    exitToHome,
+    exitToJoin,
+  } = useRoomExit(roomId);
   useRoomEntry(route.params, exitToJoin);
   const { isFullScreen, enter, exit: exitFullScreen } = useFullScreen();
   const { sheet, openMenu, openPeople, openChangeVideo, closeSheet } = useRoomSheets();
@@ -95,6 +104,16 @@ const Room = ({ route }: RoomScreenProps) => {
     cancelRemove();
     dismissSizeMismatch();
   }, [endedReason, exitFullScreen, cancelRemove, dismissSizeMismatch]);
+
+  const closeOverlays = useCallback(() => {
+    Keyboard.dismiss();
+    exitFullScreen();
+    closeSheet();
+    cancelExit();
+    cancelRemove();
+    dismissSizeMismatch();
+  }, [exitFullScreen, closeSheet, cancelExit, cancelRemove, dismissSizeMismatch]);
+  const sharedMedia = useRoomSharedMedia(route.params, { closeOverlays, exitToHome, leaveNow });
 
   const enterFullScreen = useCallback(() => {
     Keyboard.dismiss();
@@ -132,7 +151,11 @@ const Room = ({ route }: RoomScreenProps) => {
 
   if (endedReason) return <RoomEndedCard reason={endedReason} onGoHome={exitToHome} />;
 
-  const dialogOpen = exitConfirmVisible || removeTarget !== null || sizeMismatch !== null;
+  const dialogOpen =
+    exitConfirmVisible ||
+    removeTarget !== null ||
+    sizeMismatch !== null ||
+    sharedMedia.question !== null;
   const overlayOpen = dialogOpen || sheet !== null;
 
   return (
@@ -222,6 +245,15 @@ const Room = ({ route }: RoomScreenProps) => {
         onUseAnyway={handleUseAnyway}
         onDismissMismatch={dismissSizeMismatch}
       />
+      {sharedMedia.question && (
+        <SharedMediaDialog
+          media={sharedMedia.question}
+          isHost={isHost}
+          onChangeVideo={sharedMedia.changeVideo}
+          onStartNewRoom={sharedMedia.startNewRoom}
+          onCancel={sharedMedia.cancel}
+        />
+      )}
     </View>
   );
 };

@@ -30,6 +30,7 @@ function SetSource({ route, navigation }: SetSourceScreenProps) {
         <InviteCard roomId={roomId} />
         <SourceForm
           roomId={roomId}
+          acceptShared
           onDone={() => navigation.replace("Room", { roomId, entered: true })}
         />
       </ScrollView>

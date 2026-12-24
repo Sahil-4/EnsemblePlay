@@ -41,6 +41,12 @@ export function useRoomExit(roomId: string) {
     [navigation, roomId]
   );
 
+  /** Leaves without asking. A host ends the room for everyone and skips the ended card. */
+  const leaveNow = useCallback(() => {
+    if (socket?.connected) socket.emit(isHost ? "destroy-room" : "leave-room", { roomId });
+    exitToHome();
+  }, [socket, isHost, roomId, exitToHome]);
+
   const [exitConfirmVisible, setExitConfirmVisible] = useState(false);
   const askToLeave = useCallback(() => setExitConfirmVisible(true), []);
   const cancelExit = useCallback(() => setExitConfirmVisible(false), []);
@@ -83,5 +89,13 @@ export function useRoomExit(roomId: string) {
   // Android would just background the app, so hardware back is handled here too.
   useHardwareBack(requestExit);
 
-  return { exitConfirmVisible, askToLeave, cancelExit, confirmExit, exitToHome, exitToJoin };
+  return {
+    exitConfirmVisible,
+    askToLeave,
+    cancelExit,
+    confirmExit,
+    leaveNow,
+    exitToHome,
+    exitToJoin,
+  };
 }

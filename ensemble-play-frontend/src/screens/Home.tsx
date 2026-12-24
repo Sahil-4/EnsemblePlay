@@ -13,11 +13,13 @@ import ConnStatus from "@components/ConnStatus/ConnStatus.tsx";
 import RecentRooms from "@components/Home/RecentRooms.tsx";
 import StartActions from "@components/Home/StartActions.tsx";
 import LogoLockup from "@components/Logo/LogoLockup.tsx";
+import MediaCard from "@components/SharedMedia/MediaCard.tsx";
 import { useKeyboardPadding } from "@hooks/useKeyboardPadding.ts";
 import { useRecentRooms } from "@hooks/useRecentRooms.ts";
 import { useRoomCreate } from "@hooks/useRoomCreate.ts";
 import { useRoomSocket } from "@hooks/useRoomSocket.ts";
 import { useSavedProfile } from "@hooks/useSavedProfile.ts";
+import { useSharedMediaStart } from "@hooks/useSharedMediaStart.ts";
 import { useSocketConnected } from "@hooks/useSocketConnected.ts";
 import { addRecentRoom } from "../lib/recentRoomsStorage.ts";
 
@@ -53,6 +55,15 @@ function Home({ navigation }: HomeScreenProps) {
   const handleCreate = () => {
     if (canCreate) create(name, password?.trim());
   };
+
+  const shared = useSharedMediaStart({
+    name,
+    connected,
+    creating,
+    manual: password !== null,
+    create: handleCreate,
+    onArrive: closeClearConfirm,
+  });
 
   const openProfile = () => navigation.navigate("Profile");
   const keyboardPadding = useKeyboardPadding(Math.max(20, insets.bottom + 8), 12);
@@ -95,6 +106,15 @@ function Home({ navigation }: HomeScreenProps) {
           />
         </ScrollView>
 
+        {shared.media && (
+          <MediaCard
+            media={shared.media}
+            note={shared.status}
+            removeLabel="Cancel"
+            removeHint="Doesn't start a room with this video"
+            onRemove={shared.cancel}
+          />
+        )}
         {!connected && <ConnStatus />}
         {profile && !name && (
           <TextButton accent hint="Opens your profile" onPress={openProfile}>

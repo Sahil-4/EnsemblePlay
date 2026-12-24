@@ -148,6 +148,18 @@ describe("useRoomExit", () => {
     expect(mockNavigation.reset).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [true, "destroy-room"],
+    [false, "leave-room"],
+  ])("leaves at once for a new room (host: %s)", async (isHost, event) => {
+    useRoomStore.setState({ isHost });
+    const { result } = await renderHook(useRoomLayers);
+    await act(async () => result.current.leaveNow());
+    expect(mockSocket.emit.mock.calls).toEqual([[event, { roomId: "ABC123" }]]);
+    expect(mockNavigation.reset).toHaveBeenCalledTimes(1);
+    expect(result.current.exitConfirmVisible).toBe(false);
+  });
+
   it("sends nothing while disconnected and just leaves", async () => {
     mockSocket.connected = false;
     const { result } = await renderHook(useRoomLayers);
