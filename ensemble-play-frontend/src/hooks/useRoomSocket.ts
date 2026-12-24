@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { useSocket } from "./useSocket.ts";
 import { useRoomStore } from "@store/roomStore.ts";
 import { usePlaybackStore } from "@store/playbackStore.ts";
+import { noteServerTime } from "../lib/serverClock.ts";
 
 export function useRoomSocket(roomId: string | null): void {
   const socket = useSocket();
@@ -20,9 +21,7 @@ export function useRoomSocket(roomId: string | null): void {
   const setPlayback = usePlaybackStore((state) => state.setPlayback);
   const setSource = usePlaybackStore((state) => state.setSource);
   const setPendingLocal = usePlaybackStore((state) => state.setPendingLocal);
-  const setPlaying = usePlaybackStore((state) => state.setPlaying);
-  const setCurrentTime = usePlaybackStore((state) => state.setCurrentTime);
-  const setLastSynced = usePlaybackStore((state) => state.setLastSynced);
+  const syncTo = usePlaybackStore((state) => state.syncTo);
   const clearPlayback = usePlaybackStore((state) => state.clearPlayback);
 
   useEffect(() => {
@@ -135,6 +134,7 @@ export function useRoomSocket(roomId: string | null): void {
       response
     ) => {
       if (!response.data) return;
+      noteServerTime(response.data.serverTime);
       setSource(response.data);
     };
 
@@ -147,22 +147,23 @@ export function useRoomSocket(roomId: string | null): void {
 
     const handlePlay: Parameters<typeof socket.on<"play">>[1] = (response) => {
       if (!response.data) return;
-      setPlaying(true);
-      setCurrentTime(response.data.playbackTime);
-      setLastSynced(Date.now());
+      const { playbackTime, serverTime } = response.data;
+      noteServerTime(serverTime);
+      syncTo({ isPlaying: true, currentTime: playbackTime, lastSynced: serverTime });
     };
 
     const handlePause: Parameters<typeof socket.on<"pause">>[1] = (response) => {
       if (!response.data) return;
-      setPlaying(false);
-      setCurrentTime(response.data.playbackTime);
-      setLastSynced(Date.now());
+      const { playbackTime, serverTime } = response.data;
+      noteServerTime(serverTime);
+      syncTo({ isPlaying: false, currentTime: playbackTime, lastSynced: serverTime });
     };
 
     const handleSeek: Parameters<typeof socket.on<"seek">>[1] = (response) => {
       if (!response.data) return;
-      setCurrentTime(response.data.playbackTime);
-      setLastSynced(Date.now());
+      const { playbackTime, serverTime } = response.data;
+      noteServerTime(serverTime);
+      syncTo({ currentTime: playbackTime, lastSynced: serverTime });
     };
 
     const handleError: Parameters<typeof socket.on<"error">>[1] = (response) => {
@@ -231,9 +232,7 @@ export function useRoomSocket(roomId: string | null): void {
     setPlayback,
     setSource,
     setPendingLocal,
-    setPlaying,
-    setCurrentTime,
-    setLastSynced,
+    syncTo,
     clearPlayback,
   ]);
 }

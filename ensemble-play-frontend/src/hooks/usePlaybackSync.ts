@@ -15,7 +15,8 @@ import { roomTime } from "../lib/roomTime.ts";
 export function usePlaybackSync(roomId: string) {
   const socket = useSocket();
   const videoRef = useRef<VideoRef>(null);
-  const { playerEvents, isRunning, followRoom, seekTo } = usePlayerControl(roomId, videoRef);
+  const { playerEvents, isRunning, followRoom, seekRoom, reportPosition, setDragging } =
+    usePlayerControl(roomId, videoRef);
 
   const {
     sourceType,
@@ -49,13 +50,10 @@ export function usePlaybackSync(roomId: string) {
     setDuration(0);
   }, [effectiveUri]);
 
-  // Follows the room's play/pause/seek events only. Never seek from `onProgress`:
-  // the player would fight its own ticks.
+  // Shows a jump at once: the player reports its position only when it has got there.
   useEffect(() => {
-    if (lastSynced === null) return;
-    seekTo(syncedTime);
-    setLiveTime(syncedTime);
-  }, [lastSynced, syncedTime, seekTo]);
+    if (lastSynced !== null) setLiveTime(syncedTime);
+  }, [lastSynced, syncedTime]);
 
   const videoBlockState: VideoBlockState = needsLocalPick
     ? "pick"
@@ -72,18 +70,13 @@ export function usePlaybackSync(roomId: string) {
   const handleLoad = (data: OnLoadData) => {
     setDuration(data.duration);
     setPlayerStatus("ready");
-    // A late pick or join missed the last sync event, so catch up once to where the
-    // room is now instead of starting at 0:00.
-    const time = roomTime(usePlaybackStore.getState(), data.duration);
-    if (time > 0) {
-      seekTo(time);
-      setLiveTime(time);
-    }
+    setLiveTime(roomTime(usePlaybackStore.getState(), data.duration));
     followRoom(data.duration);
   };
 
   const handleProgress = (data: OnProgressData) => {
     setLiveTime(data.currentTime);
+    reportPosition(data.currentTime, data.playableDuration);
   };
 
   const handleVideoError = () => {
@@ -95,9 +88,8 @@ export function usePlaybackSync(roomId: string) {
   };
 
   const handleSeek = (targetTime: number) => {
-    seekTo(targetTime);
+    seekRoom(targetTime);
     setLiveTime(targetTime);
-    socket?.emit("seek", { roomId, playbackTime: targetTime });
   };
 
   return {
@@ -115,5 +107,6 @@ export function usePlaybackSync(roomId: string) {
     handleVideoError,
     handleTogglePlay,
     handleSeek,
+    handleDragChange: setDragging,
   };
 }

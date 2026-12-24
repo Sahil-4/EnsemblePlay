@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useShallow } from "zustand/react/shallow";
@@ -66,11 +66,19 @@ function RoomPlayer({
     handleVideoError,
     handleTogglePlay,
     handleSeek,
+    handleDragChange,
   } = usePlaybackSync(roomId);
 
   const hasVideo = videoBlockState === "playing" || videoBlockState === "paused";
   const [dragging, setDragging] = useState(false);
   const screenReaderOn = useScreenReader();
+  const onDragChange = useCallback(
+    (isDragging: boolean) => {
+      setDragging(isDragging);
+      handleDragChange(isDragging);
+    },
+    [handleDragChange]
+  );
   const { visible, keepVisible, toggle } = useControlsVisibility(
     videoBlockState !== "playing" || dragging || overlayOpen || screenReaderOn
   );
@@ -138,7 +146,7 @@ function RoomPlayer({
               keepVisible();
               handleSeek(targetTime);
             }}
-            onDragChange={setDragging}
+            onDragChange={onDragChange}
           />
         )}
       </View>

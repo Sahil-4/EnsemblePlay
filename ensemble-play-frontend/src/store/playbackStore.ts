@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import { serverNow } from "../lib/serverClock.ts";
 import type { PlaybackData, VideoSourcePayload, VideoSourceType } from "../types/socket.types.ts";
 
 /** A host pick that has been emitted but not yet confirmed by the server echo. */
@@ -16,9 +17,12 @@ type PlaybackStore = {
   pendingLocal: PendingLocalPick | null;
   isPlaying: boolean;
   currentTime: number;
+  /** When the room was at `currentTime`, in the server's time (ms). */
   lastSynced: number | null;
   setPlayback: (data: PlaybackData) => void;
-  setSource: (source: VideoSourcePayload) => void;
+  setSource: (source: VideoSourcePayload & { serverTime?: number }) => void;
+  /** Applies a play, pause or seek of the room as one change. */
+  syncTo: (sync: { isPlaying?: boolean; currentTime: number; lastSynced: number }) => void;
   setRemoteURL: (url: string) => void;
   setLocalUri: (uri: string | null) => void;
   setPendingLocal: (pick: PendingLocalPick | null) => void;
@@ -92,7 +96,7 @@ export const usePlaybackStore = create<PlaybackStore>((set) => ({
       lastSynced: data.lastSynced,
     })),
 
-  setSource: (source: VideoSourcePayload) =>
+  setSource: (source) =>
     set((state) => {
       const next =
         source.sourceType === "local"
@@ -118,9 +122,11 @@ export const usePlaybackStore = create<PlaybackStore>((set) => ({
       // 10s clip to its end). The same source announced again is not a change.
       return {
         ...resolveSource(state, next),
-        ...(changed ? { currentTime: 0, lastSynced: Date.now() } : {}),
+        ...(changed ? { currentTime: 0, lastSynced: source.serverTime ?? serverNow() } : {}),
       };
     }),
+
+  syncTo: (sync) => set(sync),
 
   setRemoteURL: (url: string) =>
     set({

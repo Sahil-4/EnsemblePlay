@@ -1,5 +1,6 @@
 import { createContext, ReactNode, useEffect } from "react";
 
+import { useServerClock } from "@hooks/useServerClock.ts";
 import { useSocketStore } from "@store/socketStore.ts";
 import { API_URL } from "@config/api.ts";
 import type { SocketClientT } from "../types/socket.types.ts";
@@ -21,6 +22,8 @@ export const SocketProvider = ({ children }: SocketProviderProps) => {
       disconnect();
     };
   }, [connect, disconnect]);
+
+  useServerClock(socket);
 
   return <SocketContext.Provider value={socket}>{children}</SocketContext.Provider>;
 };

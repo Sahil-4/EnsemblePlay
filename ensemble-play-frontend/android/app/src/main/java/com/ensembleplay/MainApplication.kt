@@ -19,6 +19,7 @@ class MainApplication : Application(), ReactApplication {
         override fun getPackages(): List<ReactPackage> =
             PackageList(this).packages.apply {
               add(SharedFilePackage())
+              add(PlayerSpeedPackage())
             }
 
         override fun getJSMainModuleName(): String = "index"

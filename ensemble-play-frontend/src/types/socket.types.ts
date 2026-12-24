@@ -72,6 +72,11 @@ export interface ClientToServerEvents {
   play: (payload: { roomId: string; playbackTime: number }, ack?: Ack) => void;
   pause: (payload: { roomId: string; playbackTime: number }, ack?: Ack) => void;
   seek: (payload: { roomId: string; playbackTime: number }, ack?: Ack) => void;
+  /** Answered only through the ack. Older servers don't answer at all. */
+  "time-sync": (
+    payload: Record<string, never>,
+    ack: (res?: SocketResponse<{ serverTime: number }>) => void
+  ) => void;
 }
 
 // Events server -> client

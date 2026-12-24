@@ -665,6 +665,7 @@ describe("useRoomSocket — play", () => {
 
     expect(usePlaybackStore.getState().isPlaying).toBe(true);
     expect(usePlaybackStore.getState().currentTime).toBe(30);
+    expect(usePlaybackStore.getState().lastSynced).toBe(1000);
   });
 
   it("does not modify playback when data is missing", async () => {
@@ -698,6 +699,7 @@ describe("useRoomSocket — pause", () => {
 
     expect(usePlaybackStore.getState().isPlaying).toBe(false);
     expect(usePlaybackStore.getState().currentTime).toBe(15);
+    expect(usePlaybackStore.getState().lastSynced).toBe(2000);
   });
 
   it("does not modify playback when data is missing", async () => {
@@ -730,6 +732,7 @@ describe("useRoomSocket — seek", () => {
     });
 
     expect(usePlaybackStore.getState().currentTime).toBe(75);
+    expect(usePlaybackStore.getState().lastSynced).toBe(3000);
   });
 
   it("does not modify currentTime when data is missing", async () => {

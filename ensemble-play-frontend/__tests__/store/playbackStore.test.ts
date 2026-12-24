@@ -387,6 +387,14 @@ describe("playbackStore — position on source change", () => {
     expect(state.lastSynced).toBeGreaterThan(1);
   });
 
+  it("times a changed source from the server's stamp", () => {
+    const store = usePlaybackStore.getState();
+    store.setSource({ sourceType: "remote", remoteURL: "http://a.com/a.mp4", serverTime: 4000 });
+    expect(usePlaybackStore.getState().lastSynced).toBe(4000);
+    store.setSource({ sourceType: "remote", remoteURL: "http://a.com/a.mp4", serverTime: 9000 });
+    expect(usePlaybackStore.getState().lastSynced).toBe(4000);
+  });
+
   it("resets the position when switching between local and remote", () => {
     const store = usePlaybackStore.getState();
     store.setSource({ sourceType: "local", label: "a.mp4", sizeBytes: 5 });
@@ -404,5 +412,22 @@ describe("playbackStore — position on source change", () => {
     const state = usePlaybackStore.getState();
     expect(state.currentTime).toBe(45);
     expect(state.lastSynced).toBe(7);
+  });
+});
+
+describe("playbackStore — syncTo", () => {
+  it("changes everything at once and keeps the play state when a seek does not name it", () => {
+    usePlaybackStore.getState().clearPlayback();
+    const seen: unknown[] = [];
+    const stop = usePlaybackStore.subscribe(({ isPlaying, currentTime, lastSynced }) =>
+      seen.push([isPlaying, currentTime, lastSynced])
+    );
+    usePlaybackStore.getState().syncTo({ isPlaying: true, currentTime: 12, lastSynced: 1000 });
+    usePlaybackStore.getState().syncTo({ currentTime: 40, lastSynced: 2000 });
+    stop();
+    expect(seen).toEqual([
+      [true, 12, 1000],
+      [true, 40, 2000],
+    ]);
   });
 });
