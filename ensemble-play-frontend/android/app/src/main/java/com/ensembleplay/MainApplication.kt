@@ -1,6 +1,8 @@
 package com.ensembleplay
 
 import android.app.Application
+import android.content.Intent
+import com.brentvatne.exoplayer.VideoPlaybackService
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
@@ -33,6 +35,9 @@ class MainApplication : Application(), ReactApplication {
 
   override fun onCreate() {
     super.onCreate()
+    // Android restarts this service after killing the app. It has no player then, so nothing
+    // else would stop it or remove its notification.
+    stopService(Intent(this, VideoPlaybackService::class.java))
     loadReactNative(this)
   }
 }
