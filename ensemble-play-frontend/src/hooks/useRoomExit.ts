@@ -5,6 +5,7 @@ import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useHardwareBack } from "./useHardwareBack.ts";
 import { useSocket } from "./useSocket.ts";
 import { useRoomStore } from "@store/roomStore.ts";
+import type { JoinFailure } from "./useRoomJoin.ts";
 import type { RootStackParamList } from "../navigation/types.ts";
 
 /**
@@ -27,6 +28,18 @@ export function useRoomExit(roomId: string) {
     // Not `popToTop()`: a deep link opens Room with no Home beneath it.
     navigation.reset({ index: 0, routes: [{ name: "Home" }] });
   }, [navigation, clearEndedReason]);
+
+  /** For an invite link that can't join as it is: Join takes over, with the code filled in. */
+  const exitToJoin = useCallback(
+    (failure?: JoinFailure) => {
+      bypassRemoveRef.current = true;
+      navigation.reset({
+        index: 1,
+        routes: [{ name: "Home" }, { name: "JoinRoom", params: { code: roomId, failure } }],
+      });
+    },
+    [navigation, roomId]
+  );
 
   const [exitConfirmVisible, setExitConfirmVisible] = useState(false);
   const askToLeave = useCallback(() => setExitConfirmVisible(true), []);
@@ -70,5 +83,5 @@ export function useRoomExit(roomId: string) {
   // Android would just background the app, so hardware back is handled here too.
   useHardwareBack(requestExit);
 
-  return { exitConfirmVisible, askToLeave, cancelExit, confirmExit, exitToHome };
+  return { exitConfirmVisible, askToLeave, cancelExit, confirmExit, exitToHome, exitToJoin };
 }

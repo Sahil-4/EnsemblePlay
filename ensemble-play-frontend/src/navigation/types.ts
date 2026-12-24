@@ -1,13 +1,12 @@
+import type { JoinFailure } from "../hooks/useRoomJoin.ts";
+
 export type RootStackParamList = {
   Splash: undefined;
   Profile: undefined;
   Home: undefined;
-  JoinRoom: undefined;
+  /** `failure`: why an invite link for `code` could not join directly. */
+  JoinRoom: { code?: string; failure?: JoinFailure } | undefined;
   SetSource: { roomId: string };
-  SyncStatus: { roomId: string };
-  Room: {
-    roomId: string;
-    displayName: string;
-    actionType: "create" | "join";
-  };
+  /** `entered`: the room was created or joined before opening Room. Links don't set it. */
+  Room: { roomId: string; entered?: boolean };
 };

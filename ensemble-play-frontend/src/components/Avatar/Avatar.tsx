@@ -1,19 +1,13 @@
 import { StyleSheet, Text, View } from "react-native";
-import Svg, { Path, Rect } from "react-native-svg";
 import { colors, fonts } from "@constants/theme.ts";
-import GradientFill from "../GradientFill/GradientFill.tsx";
 
 type AvatarProps = {
   name?: string;
   size?: number;
   ring?: boolean;
   ringColor?: string;
-  online?: boolean;
-  host?: boolean;
   paletteIdx?: number;
   decorative?: boolean;
-  /** One dark colour instead of the gradient, so a small initial stays readable. */
-  flat?: boolean;
 };
 
 function hashName(name: string): number {
@@ -29,14 +23,10 @@ function Avatar({
   size = 36,
   ring = false,
   ringColor = colors.secondary,
-  online = false,
-  host = false,
   paletteIdx,
   decorative = false,
-  flat = false,
 }: AvatarProps) {
   const idx = paletteIdx !== undefined ? paletteIdx : hashName(name) % colors.avatars.length;
-  const [c1, c2] = colors.avatars[idx];
   const initial = name.trim()[0]?.toUpperCase() ?? "?";
 
   const circle = (
@@ -44,10 +34,9 @@ function Avatar({
       style={[
         styles.circle,
         { width: size, height: size, borderRadius: size / 2 },
-        flat && { backgroundColor: colors.avatarsFlat[idx] },
+        { backgroundColor: colors.avatars[idx] },
       ]}
     >
-      {!flat && <GradientFill colors={[c1, c2]} borderRadius={size / 2} />}
       {!decorative && <Text style={[styles.initial, { fontSize: size * 0.42 }]}>{initial}</Text>}
     </View>
   );
@@ -74,29 +63,6 @@ function Avatar({
       ) : (
         circle
       )}
-
-      {online && (
-        <View
-          style={[
-            styles.onlineDot,
-            {
-              width: size * 0.32,
-              height: size * 0.32,
-              borderRadius: (size * 0.32) / 2,
-            },
-          ]}
-        />
-      )}
-
-      {host && (
-        <View style={styles.hostBadge}>
-          <GradientFill colors={colors.gradient as [string, string]} borderRadius={8} />
-          <Svg width="9" height="9" viewBox="0 0 12 12" fill="none">
-            <Path d="M1 9 L2.2 3.5 L4.5 5.5 L6 2.5 L7.5 5.5 L9.8 3.5 L11 9 Z" fill={colors.text} />
-            <Rect x="1.5" y="9.2" width="9" height="1.4" rx="0.6" fill={colors.text} />
-          </Svg>
-        </View>
-      )}
     </View>
   );
 }
@@ -122,27 +88,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     alignItems: "center",
     justifyContent: "center",
-  },
-  onlineDot: {
-    position: "absolute",
-    right: -1,
-    bottom: -1,
-    backgroundColor: colors.online,
-    borderWidth: 2,
-    borderColor: colors.surface,
-  },
-  hostBadge: {
-    position: "absolute",
-    top: -3,
-    right: -3,
-    width: 16,
-    height: 16,
-    borderRadius: 8,
-    overflow: "hidden",
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 2,
-    borderColor: colors.surface,
   },
 });
 

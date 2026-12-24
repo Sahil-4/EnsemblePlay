@@ -5,7 +5,6 @@ import Profile from "../screens/Profile";
 import Home from "../screens/Home";
 import JoinRoom from "../screens/JoinRoom";
 import SetSource from "../screens/SetSource";
-import SyncStatus from "../screens/SyncStatus";
 import Room from "../screens/Room";
 import { RootStackParamList } from "./types";
 
@@ -19,7 +18,7 @@ const linking: LinkingOptions<RootStackParamList> = {
       Room: {
         path: "room/:roomId",
         parse: {
-          roomId: (roomId: string) => roomId,
+          roomId: (roomId: string) => roomId.toUpperCase(),
         },
       },
     },
@@ -40,13 +39,8 @@ const AppNavigator = () => {
         <Stack.Screen name="Splash" component={Splash} />
         <Stack.Screen name="Profile" component={Profile} />
         <Stack.Screen name="Home" component={Home} />
-        <Stack.Screen
-          name="JoinRoom"
-          component={JoinRoom}
-          options={{ presentation: "transparentModal" }}
-        />
+        <Stack.Screen name="JoinRoom" component={JoinRoom} />
         <Stack.Screen name="SetSource" component={SetSource} />
-        <Stack.Screen name="SyncStatus" component={SyncStatus} />
         <Stack.Screen name="Room" component={Room} />
       </Stack.Navigator>
     </NavigationContainer>

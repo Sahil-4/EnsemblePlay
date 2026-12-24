@@ -9,17 +9,12 @@ import LogoLockup from "@components/Logo/LogoLockup.tsx";
 import Avatar from "@components/Avatar/Avatar.tsx";
 import Button from "@components/Button/Button.tsx";
 import Icon, { ICON_NAMES } from "@components/Icon/Icon.tsx";
-import Chip from "@components/Chip/Chip.tsx";
-import AppBar from "@components/AppBar/AppBar.tsx";
 import Field from "@components/Field/Field.tsx";
-import SegmentedControl from "@components/SegmentedControl/SegmentedControl.tsx";
-import ConnStatus from "@components/ConnStatus/ConnStatus.tsx";
 import BlockingOverlay from "@components/BlockingOverlay/BlockingOverlay.tsx";
 import ConfirmSheet from "@components/ConfirmSheet/ConfirmSheet.tsx";
 
 // Dev-only screen showing every primitive; enabled from App.tsx.
 function PrimitiveGallery() {
-  const [segment, setSegment] = useState("url");
   const [fieldValue, setFieldValue] = useState("Alex");
   const [codeValue, setCodeValue] = useState("X18C53Q");
   const [showOverlay, setShowOverlay] = useState<null | "brand" | "danger">(null);
@@ -40,8 +35,8 @@ function PrimitiveGallery() {
 
           <Section title="Avatar">
             <View style={styles.row}>
-              <Avatar name="Alex" size={44} paletteIdx={0} online host />
-              <Avatar name="Sam" size={44} paletteIdx={4} online />
+              <Avatar name="Alex" size={44} paletteIdx={0} />
+              <Avatar name="Sam" size={44} paletteIdx={4} />
               <Avatar name="Riya" size={44} paletteIdx={2} ring />
               <Avatar name="Jules" size={44} paletteIdx={3} />
             </View>
@@ -70,21 +65,6 @@ function PrimitiveGallery() {
             </View>
           </Section>
 
-          <Section title="Chip">
-            <View style={styles.row}>
-              <Chip tone="default">Default</Chip>
-              <Chip tone="live">Live</Chip>
-              <Chip tone="online">Online</Chip>
-              <Chip tone="brand">Brand</Chip>
-            </View>
-          </Section>
-
-          <Section title="AppBar">
-            <View style={styles.bleed}>
-              <AppBar title="Room title" subtitle="Subtitle text" back />
-            </View>
-          </Section>
-
           <Section title="Field">
             <View style={styles.col}>
               <Field
@@ -106,25 +86,6 @@ function PrimitiveGallery() {
                 onChangeText={() => {}}
                 error="Something went wrong"
               />
-            </View>
-          </Section>
-
-          <Section title="SegmentedControl">
-            <SegmentedControl
-              value={segment}
-              onChange={setSegment}
-              options={[
-                { id: "url", label: "Paste URL" },
-                { id: "file", label: "From device", disabled: true },
-              ]}
-            />
-          </Section>
-
-          <Section title="ConnStatus">
-            <View style={styles.row}>
-              <ConnStatus state="connected" />
-              <ConnStatus state="connecting" />
-              <ConnStatus state="offline" />
             </View>
           </Section>
 
@@ -243,9 +204,6 @@ const styles = StyleSheet.create({
   },
   col: {
     gap: 12,
-  },
-  bleed: {
-    marginHorizontal: -16,
   },
   iconGrid: {
     flexDirection: "row",

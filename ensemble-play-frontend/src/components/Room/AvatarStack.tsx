@@ -25,7 +25,6 @@ function AvatarStack({ viewers, size }: AvatarStackProps) {
           key={viewer.socketId}
           name={viewer.displayName}
           size={size}
-          flat
           ring
           ringColor={viewer.isReady ? colors.online : colors.text4}
         />

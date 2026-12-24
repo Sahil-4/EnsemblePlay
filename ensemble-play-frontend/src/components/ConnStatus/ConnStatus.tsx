@@ -1,34 +1,21 @@
 import { StyleSheet, Text, View } from "react-native";
 import { colors, fonts } from "@constants/theme.ts";
+import { useSocket } from "@hooks/useSocket.ts";
 import Icon from "../Icon/Icon.tsx";
 
-type ConnStatusState = "connected" | "connecting" | "offline";
+/** Says that there is no connection. Show it only while that is so. */
+function ConnStatus() {
+  // Without a network at the start there is no socket, so nothing is being tried.
+  const connecting = useSocket() !== null;
 
-type ConnStatusProps = {
-  state: ConnStatusState;
-};
-
-const LABEL: Record<ConnStatusState, string> = {
-  connected: "Connected",
-  connecting: "Connecting…",
-  offline: "Offline",
-};
-
-const DOT_COLOR: Record<ConnStatusState, string> = {
-  connected: colors.online,
-  connecting: colors.warn,
-  offline: colors.text4,
-};
-
-function ConnStatus({ state }: ConnStatusProps) {
   return (
-    <View style={styles.row}>
-      {state === "offline" ? (
-        <Icon name="wifiOff" size={12} color={DOT_COLOR[state]} />
+    <View style={styles.row} accessibilityLiveRegion="polite">
+      {connecting ? (
+        <View style={styles.dot} />
       ) : (
-        <View style={[styles.dot, { backgroundColor: DOT_COLOR[state] }]} />
+        <Icon name="wifiOff" size={16} color={colors.text2} />
       )}
-      <Text style={styles.label}>{LABEL[state]}</Text>
+      <Text style={styles.label}>{connecting ? "Connecting…" : "You're offline"}</Text>
     </View>
   );
 }
@@ -37,20 +24,20 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    justifyContent: "center",
+    gap: 8,
   },
   dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.warn,
   },
   label: {
-    fontFamily: fonts.mono,
-    fontSize: 11,
-    color: colors.text3,
-    letterSpacing: 0.4,
+    fontFamily: fonts.body,
+    fontSize: 14,
+    color: colors.text2,
   },
 });
 
 export default ConnStatus;
-export type { ConnStatusProps, ConnStatusState };

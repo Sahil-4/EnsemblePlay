@@ -14,14 +14,17 @@ import { useSocket } from "@hooks/useSocket.ts";
 import { useRoomEndedExit } from "@hooks/useRoomEndedExit.ts";
 import { useRoomStore } from "@store/roomStore.ts";
 
-type SyncStatusScreenProps = NativeStackScreenProps<RootStackParamList, "SyncStatus">;
+type SyncStatusScreenProps = NativeStackScreenProps<
+  RootStackParamList & { SyncStatus: { roomId: string } },
+  "SyncStatus"
+>;
 
 const RING_SIZE = 160;
 const RING_RADIUS = 68;
 const RING_CENTER = RING_SIZE / 2;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
-// Joiners only; hosts go from SetSource straight to Room.
+// Not used: nothing navigates here any more.
 function SyncStatus({ route, navigation }: SyncStatusScreenProps) {
   const { roomId } = route.params;
   const socket = useSocket();
@@ -29,11 +32,9 @@ function SyncStatus({ route, navigation }: SyncStatusScreenProps) {
   const gradientId = useId();
   const glowId = useId();
 
-  const { viewers, host, displayName, error } = useRoomStore(
+  const { viewers, error } = useRoomStore(
     useShallow((state) => ({
       viewers: state.viewers,
-      host: state.host,
-      displayName: state.displayName,
       error: state.error,
     }))
   );
@@ -65,7 +66,7 @@ function SyncStatus({ route, navigation }: SyncStatusScreenProps) {
   };
 
   const handleSkip = () => {
-    navigation.navigate("Room", { roomId, displayName: displayName ?? "", actionType: "join" });
+    navigation.navigate("Room", { roomId, entered: true });
   };
 
   return (
@@ -139,11 +140,7 @@ function SyncStatus({ route, navigation }: SyncStatusScreenProps) {
               key={viewer.socketId}
               style={[styles.viewerRow, i > 0 && styles.viewerRowDivider]}
             >
-              <Avatar
-                name={viewer.displayName}
-                size={36}
-                host={viewer.socketId === host?.socketId}
-              />
+              <Avatar name={viewer.displayName} size={36} />
               <Text style={styles.viewerName} numberOfLines={1}>
                 {viewer.displayName}
               </Text>

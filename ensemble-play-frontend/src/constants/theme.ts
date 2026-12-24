@@ -47,28 +47,8 @@ const colors = {
   // Brand gradient
   gradient: ["#8B5CF6", "#FF4D8D"],
 
-  // Avatar palette — 2-stop gradient per index, cycled by name hash
-  avatars: [
-    ["#FF6B9D", "#C44569"],
-    ["#FFA94D", "#E8590C"],
-    ["#FFD93D", "#F59F00"],
-    ["#69DB7C", "#2F9E44"],
-    ["#4DABF7", "#1971C2"],
-    ["#9775FA", "#6741D9"],
-    ["#FF8787", "#C92A2A"],
-    ["#63E6BE", "#0CA678"],
-  ],
-  // The same hues, dark enough for white initials (4.5:1), which the gradients are not
-  avatarsFlat: [
-    "#B8326A",
-    "#B84A06",
-    "#8A6100",
-    "#2B7D39",
-    "#1868B0",
-    "#6741D9",
-    "#C92A2A",
-    "#0A7A5C",
-  ],
+  // Avatar palette, picked by name hash; dark enough for white initials (4.5:1)
+  avatars: ["#B8326A", "#B84A06", "#8A6100", "#2B7D39", "#1868B0", "#6741D9", "#C92A2A", "#0A7A5C"],
 
   // Destructive accent — distinct from `error`/`secondary`, used by danger buttons & overlays
   danger: "#FF6B85",

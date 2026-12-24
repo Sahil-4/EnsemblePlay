@@ -16,7 +16,6 @@ export function useRoomSocket(roomId: string | null): void {
   const addMessage = useRoomStore((state) => state.addMessage);
   const setError = useRoomStore((state) => state.setError);
   const setEndedReason = useRoomStore((state) => state.setEndedReason);
-  const displayName = useRoomStore((state) => state.displayName);
 
   const setPlayback = usePlaybackStore((state) => state.setPlayback);
   const setSource = usePlaybackStore((state) => state.setSource);
@@ -29,9 +28,13 @@ export function useRoomSocket(roomId: string | null): void {
   useEffect(() => {
     if (!socket) return;
 
+    // Read when the reply arrives. As a dependency it would subscribe again on every
+    // change, after the one-shot listeners of the request that set it.
+    const localDisplayName = () => useRoomStore.getState().displayName ?? "";
+
     const handleRoomCreated: Parameters<typeof socket.on<"room-created">>[1] = (response) => {
       if (!response.data) return;
-      setRoom(response.data.room, displayName ?? "", true);
+      setRoom(response.data.room, localDisplayName(), true);
       setPlayback(response.data.room.playbackInfo);
     };
 
@@ -39,8 +42,10 @@ export function useRoomSocket(roomId: string | null): void {
       response
     ) => {
       if (!response.data) return;
-      setRoom(response.data.room, displayName ?? "", false);
-      setPlayback(response.data.room.playbackInfo);
+      const { room } = response.data;
+      // The host can come back in through a code or link, e.g. from Home's recent rooms.
+      setRoom(room, localDisplayName(), room.host.socketId === socket.id);
+      setPlayback(room.playbackInfo);
     };
 
     const handleRoomJoinFailed: Parameters<typeof socket.on<"room-join-failed">>[1] = (
@@ -214,7 +219,6 @@ export function useRoomSocket(roomId: string | null): void {
   }, [
     socket,
     roomId,
-    displayName,
     setRoom,
     clearRoom,
     addViewer,

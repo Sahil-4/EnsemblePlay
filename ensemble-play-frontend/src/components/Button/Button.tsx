@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { colors, fonts } from "@constants/theme.ts";
 
-type ButtonVariant = "primary" | "ghost" | "soft" | "danger" | "light";
+type ButtonVariant = "primary" | "ghost" | "soft" | "danger";
 
 type ButtonProps = {
   children: ReactNode;
@@ -26,7 +26,6 @@ type ButtonProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-// `light` is a white pill for buttons that sit on top of the brand gradient.
 function Button({
   children,
   variant = "primary",
@@ -64,7 +63,6 @@ function Button({
         variant === "soft" && styles.soft,
         variant === "ghost" && styles.ghost,
         variant === "danger" && styles.danger,
-        variant === "light" && styles.light,
         style,
       ]}
     >
@@ -73,11 +71,7 @@ function Button({
         style={[
           styles.label,
           small ? styles.labelSmall : styles.labelLarge,
-          variant === "danger"
-            ? styles.dangerLabel
-            : variant === "light"
-              ? styles.darkLabel
-              : styles.lightLabel,
+          variant === "danger" ? styles.dangerLabel : styles.lightLabel,
         ]}
       >
         {children}
@@ -112,9 +106,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.dangerBg,
   },
-  light: {
-    backgroundColor: colors.text,
-  },
   label: {
     fontFamily: fonts.body,
     letterSpacing: -0.15,
@@ -130,9 +121,6 @@ const styles = StyleSheet.create({
   },
   dangerLabel: {
     color: colors.danger,
-  },
-  darkLabel: {
-    color: colors.surface,
   },
 });
 

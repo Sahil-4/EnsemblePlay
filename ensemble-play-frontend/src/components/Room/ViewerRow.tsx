@@ -24,7 +24,7 @@ function ViewerRow({ viewer, isHostRow, isYou, canRemove, onRemove }: ViewerRowP
         accessible
         aria-label={[viewer.displayName, role, status].filter(Boolean).join(", ")}
       >
-        <Avatar name={viewer.displayName} size={40} flat />
+        <Avatar name={viewer.displayName} size={40} />
         <View style={styles.names}>
           <Text style={styles.name} numberOfLines={1}>
             {viewer.displayName}

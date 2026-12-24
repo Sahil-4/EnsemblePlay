@@ -1,4 +1,9 @@
-import { formatExpiryRemaining, formatMessageTime, formatTime } from "../../src/lib/formatRoom.ts";
+import {
+  formatExpiryRemaining,
+  formatMessageTime,
+  formatRelativeTime,
+  formatTime,
+} from "../../src/lib/formatRoom.ts";
 
 describe("formatTime", () => {
   it.each([
@@ -37,6 +42,33 @@ describe("formatExpiryRemaining", () => {
     [-MINUTE, "0m"],
   ])("formats %s ms remaining as %s", (remaining, expected) => {
     expect(formatExpiryRemaining(NOW + remaining)).toBe(expected);
+  });
+});
+
+describe("formatRelativeTime", () => {
+  const NOW = 1_700_000_000_000;
+  const MINUTE = 60_000;
+  const HOUR = 60 * MINUTE;
+
+  beforeEach(() => {
+    jest.spyOn(Date, "now").mockReturnValue(NOW);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it.each([
+    [-MINUTE, "Just now"],
+    [59_999, "Just now"],
+    [MINUTE, "1m ago"],
+    [59 * MINUTE, "59m ago"],
+    [HOUR, "1h ago"],
+    [23 * HOUR, "23h ago"],
+    [24 * HOUR, "Yesterday"],
+    [48 * HOUR, "2d ago"],
+  ])("formats %s ms ago as %s", (elapsed, expected) => {
+    expect(formatRelativeTime(NOW - elapsed)).toBe(expected);
   });
 });
 

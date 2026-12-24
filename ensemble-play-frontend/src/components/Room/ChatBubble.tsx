@@ -13,7 +13,7 @@ function ChatBubble({ message, isSelf }: ChatBubbleProps) {
   const name = isSelf ? "You" : message.viewerDisplayName;
   return (
     <View style={styles.row} accessible aria-label={`${name}: ${message.content}`}>
-      <Avatar name={message.viewerDisplayName} size={28} flat />
+      <Avatar name={message.viewerDisplayName} size={28} />
       <View style={styles.texts}>
         <Text style={styles.name} numberOfLines={1}>
           {name}

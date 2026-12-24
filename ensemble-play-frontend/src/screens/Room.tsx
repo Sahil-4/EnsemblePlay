@@ -40,14 +40,15 @@ const Room = ({ route }: RoomScreenProps) => {
   const socket = useSocket();
   const insets = useSafeAreaInsets();
 
-  // Without this, Android 13+ silently hides the background-playback notification.
+  // Without this, Android 13+ silently hides the background-playback notification. Asked
+  // only once inside: an invite link that can't join goes to Join instead.
   const { requestNotificationPermission } = useMediaPermissions();
+  const joined = useRoomStore((state) => state.roomId === roomId);
   useEffect(() => {
-    requestNotificationPermission();
-  }, [requestNotificationPermission]);
+    if (joined) requestNotificationPermission();
+  }, [joined, requestNotificationPermission]);
 
   useRoomSocket(roomId);
-  useRoomEntry(route.params);
 
   const room = useRoomStore(
     useShallow((state) => ({
@@ -78,8 +79,9 @@ const Room = ({ route }: RoomScreenProps) => {
     clearError();
   }, [error, clearError]);
 
-  const { exitConfirmVisible, askToLeave, cancelExit, confirmExit, exitToHome } =
+  const { exitConfirmVisible, askToLeave, cancelExit, confirmExit, exitToHome, exitToJoin } =
     useRoomExit(roomId);
+  useRoomEntry(route.params, exitToJoin);
   const { isFullScreen, enter, exit: exitFullScreen } = useFullScreen();
   const { sheet, openMenu, openPeople, openChangeVideo, closeSheet } = useRoomSheets();
   const { sizeMismatch, dismissSizeMismatch, handlePickOwnCopy, handleUseAnyway, handlePickAgain } =
@@ -237,4 +239,7 @@ const styles = StyleSheet.create({
   },
 });
 
-export default Room;
+// An invite link opened inside a room only changes the params: start over for the new code.
+const RoomByCode = (props: RoomScreenProps) => <Room key={props.route.params.roomId} {...props} />;
+
+export default RoomByCode;

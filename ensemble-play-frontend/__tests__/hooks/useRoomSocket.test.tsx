@@ -234,6 +234,18 @@ describe("useRoomSocket — room-join-success", () => {
     expect(usePlaybackStore.getState().remoteURL).toBe(room.playbackInfo.remoteURL);
   });
 
+  it("keeps the host role when the host joins their own room again", async () => {
+    const { socket, handlers } = makeMockSocket("host-sock");
+    mockUseSocket.mockReturnValue(socket);
+    await renderHook(() => useRoomSocket(null));
+
+    await act(async () => {
+      handlers["room-join-success"]({ data: { room: makeRoom() } });
+    });
+
+    expect(useRoomStore.getState().isHost).toBe(true);
+  });
+
   it("does not update stores when data is missing", async () => {
     const { socket, handlers } = makeMockSocket();
     mockUseSocket.mockReturnValue(socket);

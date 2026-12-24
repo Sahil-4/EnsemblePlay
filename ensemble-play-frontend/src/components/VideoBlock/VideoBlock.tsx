@@ -15,8 +15,6 @@ const MAX_LABEL_LENGTH = 28;
 type VideoBlockProps = {
   state: VideoBlockState;
   isHost?: boolean;
-  hostEmptyText?: string;
-  /** Shows a button instead of `hostEmptyText` when the host has no video yet. */
   onChooseVideo?: () => void;
   remoteURL?: string | null;
   paused?: boolean;
@@ -41,7 +39,6 @@ type VideoBlockProps = {
 function VideoBlock({
   state,
   isHost,
-  hostEmptyText = "Paste a URL below to start the show",
   onChooseVideo,
   remoteURL,
   paused,
@@ -89,13 +86,9 @@ function VideoBlock({
       {state === "empty" && (
         <View style={[StyleSheet.absoluteFill, styles.message]}>
           <Text style={styles.body}>
-            {!isHost
-              ? "Waiting for the host to pick a video"
-              : onChooseVideo
-                ? "No video yet"
-                : hostEmptyText}
+            {isHost ? "No video yet" : "Waiting for the host to pick a video"}
           </Text>
-          {isHost && onChooseVideo && (
+          {isHost && (
             <Button
               style={styles.action}
               icon={<Icon name="film" size={20} color={colors.text} />}
