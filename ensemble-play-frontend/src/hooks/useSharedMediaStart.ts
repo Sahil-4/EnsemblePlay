@@ -3,8 +3,8 @@ import { Keyboard } from "react-native";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 
-import { useSocket } from "./useSocket.ts";
 import { useSharedMediaStore, type SharedMedia } from "@store/sharedMediaStore.ts";
+import { useSocketStore } from "@store/socketStore.ts";
 import { sharedMediaStep } from "../lib/sharedMediaStep.ts";
 import type { RootStackParamList } from "../navigation/types.ts";
 
@@ -22,7 +22,7 @@ type SharedMediaStartOptions = {
 
 type StartStatus = { hasName: boolean; offline: boolean; connected: boolean; needsTap: boolean };
 
-/** What the waiting media is waiting for. `offline`: no network when the app started. */
+/** What the waiting media is waiting for. `offline`: the phone has no network. */
 function startStatus({ hasName, offline, connected, needsTap }: StartStatus): string {
   if (!hasName) return "Add your name to start a room with it";
   if (offline) return "Can't start a room while you're offline";
@@ -42,7 +42,7 @@ export function useSharedMediaStart(options: SharedMediaStartOptions) {
   const { name, connected, creating, manual } = options;
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const isFocused = useIsFocused();
-  const offline = useSocket() === null;
+  const offline = useSocketStore((state) => state.offline) && !connected;
   const media = useSharedMediaStore((state) => state.media);
   const cancel = useSharedMediaStore((state) => state.clearMedia);
   // Media that a room was already requested for, by this hook or by the button.

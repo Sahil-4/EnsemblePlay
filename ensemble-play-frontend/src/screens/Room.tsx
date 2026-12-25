@@ -140,7 +140,10 @@ const Room = ({ route }: RoomScreenProps) => {
   }, [socket, isReady, roomId]);
   const sendMessage = useCallback(
     (content: string) => {
-      socket?.emit("send-message", { roomId, messageContent: content });
+      // An invite link opens Room before there is a connection. Offline, the message
+      // would be buffered and sent some time later.
+      if (!socket?.connected) return;
+      socket.emit("send-message", { roomId, messageContent: content });
     },
     [socket, roomId]
   );

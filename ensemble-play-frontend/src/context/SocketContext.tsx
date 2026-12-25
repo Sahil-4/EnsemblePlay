@@ -1,4 +1,5 @@
 import { createContext, ReactNode, useEffect } from "react";
+import NetInfo from "@react-native-community/netinfo";
 
 import { useServerClock } from "@hooks/useServerClock.ts";
 import { useSocketStore } from "@store/socketStore.ts";
@@ -15,6 +16,7 @@ export const SocketProvider = ({ children }: SocketProviderProps) => {
   const socket = useSocketStore((state) => state.socket);
   const connect = useSocketStore((state) => state.connect);
   const disconnect = useSocketStore((state) => state.disconnect);
+  const setOffline = useSocketStore((state) => state.setOffline);
 
   useEffect(() => {
     connect(API_URL);
@@ -22,6 +24,12 @@ export const SocketProvider = ({ children }: SocketProviderProps) => {
       disconnect();
     };
   }, [connect, disconnect]);
+
+  // Only for what the screens say: the socket retries with or without a network.
+  useEffect(
+    () => NetInfo.addEventListener(({ isConnected }) => setOffline(isConnected === false)),
+    [setOffline]
+  );
 
   useServerClock(socket);
 

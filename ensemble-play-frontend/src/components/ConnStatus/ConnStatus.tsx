@@ -1,12 +1,11 @@
 import { StyleSheet, Text, View } from "react-native";
 import { colors, fonts } from "@constants/theme.ts";
-import { useSocket } from "@hooks/useSocket.ts";
+import { useSocketStore } from "@store/socketStore.ts";
 import Icon from "../Icon/Icon.tsx";
 
 /** Says that there is no connection. Show it only while that is so. */
 function ConnStatus() {
-  // Without a network at the start there is no socket, so nothing is being tried.
-  const connecting = useSocket() !== null;
+  const connecting = !useSocketStore((state) => state.offline);
 
   return (
     <View style={styles.row} accessibilityLiveRegion="polite">

@@ -1,23 +1,27 @@
 import { useSocketStore } from "../../src/store/socketStore.ts";
 import { io } from "socket.io-client";
-import NetInfo from "@react-native-community/netinfo";
 
 jest.mock("socket.io-client", () => ({
   io: jest.fn(),
 }));
 
-jest.mock("@react-native-community/netinfo", () => ({
-  __esModule: true,
-  default: { fetch: jest.fn() },
-}));
-
 const mockIo = io as jest.MockedFunction<typeof io>;
-const mockNetInfoFetch = NetInfo.fetch as jest.Mock;
 
-const makeMockSocket = () => ({ disconnect: jest.fn() });
+const makeMockSocket = () => {
+  const onDisconnect: ((reason: string) => void)[] = [];
+  return {
+    on: jest.fn((event: string, listener: (reason: string) => void) => {
+      if (event === "disconnect") onDisconnect.push(listener);
+    }),
+    connect: jest.fn(),
+    disconnect: jest.fn(),
+    drop: (reason: string) => onDisconnect.forEach((listener) => listener(reason)),
+  };
+};
 
 beforeEach(() => {
   useSocketStore.getState().disconnect();
+  useSocketStore.getState().setOffline(false);
   jest.clearAllMocks();
 });
 
@@ -28,10 +32,9 @@ describe("socketStore — initial state", () => {
 });
 
 describe("socketStore — connect", () => {
-  it("creates a socket when network is connected and no socket exists", async () => {
+  it("creates a socket when none exists", async () => {
     const fakeSocket = makeMockSocket();
     mockIo.mockReturnValue(fakeSocket as never);
-    mockNetInfoFetch.mockResolvedValue({ isConnected: true });
 
     await useSocketStore.getState().connect("http://localhost:3000");
 
@@ -41,7 +44,6 @@ describe("socketStore — connect", () => {
 
   it("calls io() with the correct url and required options", async () => {
     mockIo.mockReturnValue(makeMockSocket() as never);
-    mockNetInfoFetch.mockResolvedValue({ isConnected: true });
 
     await useSocketStore.getState().connect("http://api.example.com:4000");
 
@@ -51,29 +53,32 @@ describe("socketStore — connect", () => {
     );
   });
 
-  it("does not create a socket when network is not connected", async () => {
-    mockNetInfoFetch.mockResolvedValue({ isConnected: false });
+  it("creates a socket at once without a network, so that Socket.IO keeps trying", () => {
+    const fakeSocket = makeMockSocket();
+    mockIo.mockReturnValue(fakeSocket as never);
+    useSocketStore.getState().setOffline(true);
 
-    await useSocketStore.getState().connect("http://localhost:3000");
+    useSocketStore.getState().connect("http://localhost:3000");
 
-    expect(mockIo).not.toHaveBeenCalled();
-    expect(useSocketStore.getState().socket).toBeNull();
+    expect(useSocketStore.getState().socket).toBe(fakeSocket);
+    expect(mockIo).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ reconnectionAttempts: expect.anything() }),
+    );
   });
 
-  it("does not create a socket when connectivity state is unknown (isConnected: null)", async () => {
-    // NetInfo returns null when the network state cannot be determined
-    mockNetInfoFetch.mockResolvedValue({ isConnected: null });
+  it("creates one socket when called twice in a row", () => {
+    mockIo.mockImplementation(() => makeMockSocket() as never);
 
-    await useSocketStore.getState().connect("http://localhost:3000");
+    useSocketStore.getState().connect("http://localhost:3000");
+    useSocketStore.getState().connect("http://localhost:3000");
 
-    expect(mockIo).not.toHaveBeenCalled();
-    expect(useSocketStore.getState().socket).toBeNull();
+    expect(mockIo).toHaveBeenCalledTimes(1);
   });
 
   it("does not create a second socket when already connected", async () => {
     const fakeSocket = makeMockSocket();
     mockIo.mockReturnValue(fakeSocket as never);
-    mockNetInfoFetch.mockResolvedValue({ isConnected: true });
 
     await useSocketStore.getState().connect("http://localhost:3000");
     await useSocketStore.getState().connect("http://localhost:3000");
@@ -85,7 +90,6 @@ describe("socketStore — connect", () => {
   it("keeps the first socket instance when connect is called again with a different url", async () => {
     const firstSocket = makeMockSocket();
     mockIo.mockReturnValue(firstSocket as never);
-    mockNetInfoFetch.mockResolvedValue({ isConnected: true });
 
     await useSocketStore.getState().connect("http://server-a.com");
     await useSocketStore.getState().connect("http://server-b.com");
@@ -94,42 +98,40 @@ describe("socketStore — connect", () => {
     expect(useSocketStore.getState().socket).toBe(firstSocket);
   });
 
-  it("creates a socket on retry after a prior failed attempt due to no network", async () => {
-    // first call: no network — socket stays null
-    mockNetInfoFetch.mockResolvedValueOnce({ isConnected: false });
-    await useSocketStore.getState().connect("http://localhost:3000");
-    expect(useSocketStore.getState().socket).toBeNull();
+});
 
-    // network becomes available — retry should succeed
+describe("socketStore — a lost connection", () => {
+  const connectSocket = () => {
     const fakeSocket = makeMockSocket();
     mockIo.mockReturnValue(fakeSocket as never);
-    mockNetInfoFetch.mockResolvedValue({ isConnected: true });
-    await useSocketStore.getState().connect("http://localhost:3000");
+    useSocketStore.getState().connect("http://localhost:3000");
+    return fakeSocket;
+  };
 
+  it("connects the same socket again each time the server ends the connection", () => {
+    const fakeSocket = connectSocket();
+    fakeSocket.drop("io server disconnect");
+    expect(fakeSocket.connect).toHaveBeenCalledTimes(1);
+    fakeSocket.drop("io server disconnect");
+    expect(fakeSocket.connect).toHaveBeenCalledTimes(2);
     expect(mockIo).toHaveBeenCalledTimes(1);
     expect(useSocketStore.getState().socket).toBe(fakeSocket);
   });
 
-  it("skips the NetInfo check when a socket already exists", async () => {
-    mockIo.mockReturnValue(makeMockSocket() as never);
-    mockNetInfoFetch.mockResolvedValue({ isConnected: true });
+  it.each(["transport close", "transport error", "ping timeout"])(
+    "leaves reconnecting after a %s to Socket.IO",
+    (reason) => {
+      const fakeSocket = connectSocket();
+      fakeSocket.drop(reason);
+      expect(fakeSocket.connect).not.toHaveBeenCalled();
+    },
+  );
 
-    await useSocketStore.getState().connect("http://localhost:3000");
-    jest.clearAllMocks();
-
-    await useSocketStore.getState().connect("http://localhost:3000");
-
-    expect(mockNetInfoFetch).not.toHaveBeenCalled();
-  });
-
-  it("propagates rejection and leaves socket as null when NetInfo.fetch() rejects", async () => {
-    // connect() has no try/catch — a NetInfo failure surfaces to the caller
-    mockNetInfoFetch.mockRejectedValue(new Error("NetInfo native module crashed"));
-
-    await expect(
-      useSocketStore.getState().connect("http://localhost:3000"),
-    ).rejects.toThrow("NetInfo native module crashed");
-
+  it("stays disconnected after our own disconnect", () => {
+    const fakeSocket = connectSocket();
+    fakeSocket.disconnect.mockImplementation(() => fakeSocket.drop("io client disconnect"));
+    useSocketStore.getState().disconnect();
+    expect(fakeSocket.connect).not.toHaveBeenCalled();
     expect(useSocketStore.getState().socket).toBeNull();
   });
 });
@@ -138,7 +140,6 @@ describe("socketStore — disconnect", () => {
   it("calls socket.disconnect() and clears the socket", async () => {
     const fakeSocket = makeMockSocket();
     mockIo.mockReturnValue(fakeSocket as never);
-    mockNetInfoFetch.mockResolvedValue({ isConnected: true });
 
     await useSocketStore.getState().connect("http://localhost:3000");
     useSocketStore.getState().disconnect();
@@ -155,7 +156,6 @@ describe("socketStore — disconnect", () => {
   it("is idempotent — calling disconnect twice does not throw", async () => {
     const fakeSocket = makeMockSocket();
     mockIo.mockReturnValue(fakeSocket as never);
-    mockNetInfoFetch.mockResolvedValue({ isConnected: true });
 
     await useSocketStore.getState().connect("http://localhost:3000");
     useSocketStore.getState().disconnect();
@@ -168,7 +168,6 @@ describe("socketStore — disconnect", () => {
     const firstSocket = makeMockSocket();
     const secondSocket = makeMockSocket();
     mockIo.mockReturnValueOnce(firstSocket as never).mockReturnValueOnce(secondSocket as never);
-    mockNetInfoFetch.mockResolvedValue({ isConnected: true });
 
     await useSocketStore.getState().connect("http://localhost:3000");
     useSocketStore.getState().disconnect();

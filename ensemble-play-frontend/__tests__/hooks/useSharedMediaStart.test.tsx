@@ -2,6 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react-native";
 
 import { useSharedMediaStart } from "../../src/hooks/useSharedMediaStart.ts";
 import { useSharedMediaStore, type SharedMedia } from "../../src/store/sharedMediaStore.ts";
+import { useSocketStore } from "../../src/store/socketStore.ts";
 
 let mockFocused = true;
 const mockNavigation = { navigate: jest.fn(), isFocused: () => mockFocused };
@@ -9,8 +10,6 @@ jest.mock("@react-navigation/native", () => ({
   useNavigation: () => mockNavigation,
   useIsFocused: () => mockFocused,
 }));
-let mockSocket: object | null = {};
-jest.mock("../../src/hooks/useSocket.ts", () => ({ useSocket: () => mockSocket }));
 
 const link = (name: string): SharedMedia => ({ kind: "link", url: `https://a.com/${name}.mp4` });
 const share = (media: SharedMedia) =>
@@ -35,7 +34,7 @@ const render = (props: Partial<Props> = {}) =>
 beforeEach(() => {
   jest.clearAllMocks();
   mockFocused = true;
-  mockSocket = {};
+  useSocketStore.getState().setOffline(false);
   useSharedMediaStore.getState().clearMedia();
 });
 
@@ -85,10 +84,16 @@ describe("useSharedMediaStart", () => {
   });
 
   it("does not blame the server when the phone is offline", async () => {
-    mockSocket = null;
-    const { result } = await render({ connected: false });
+    useSocketStore.getState().setOffline(true);
+    const { result, rerender } = await render({ connected: false });
     await share(link("a"));
     expect(result.current.status).toBe("Can't start a room while you're offline");
+    expect(create).not.toHaveBeenCalled();
+
+    await act(async () => useSocketStore.getState().setOffline(false));
+    expect(result.current.status).toBe("Starts once the server is awake. That can take a minute.");
+    await rerender(ready);
+    expect(create).toHaveBeenCalledTimes(1);
   });
 
   it("asks for a missing name once, then carries on", async () => {
